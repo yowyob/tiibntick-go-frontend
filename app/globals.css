@@ -11,20 +11,22 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* TiiBnTick Orange Primary: #e67e22 / orange-600 */
+  --primary: oklch(0.65 0.19 46);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --accent-foreground: oklch(0.65 0.19 46);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
+  /* Orange ring for focus */
+  --ring: oklch(0.65 0.19 46);
+  --chart-1: oklch(0.65 0.19 46);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
@@ -32,12 +34,13 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
+  /* Orange for sidebar active/accent */
+  --sidebar-primary: oklch(0.65 0.19 46);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.97 0.01 46);
+  --sidebar-accent-foreground: oklch(0.55 0.19 46);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: oklch(0.65 0.19 46);
 }
 
 .dark {
@@ -47,8 +50,9 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.145 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  /* TiiBnTick Orange Primary (dark mode: lighter shade) #f97316 */
+  --primary: oklch(0.72 0.19 46);
+  --primary-foreground: oklch(0.145 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -67,12 +71,13 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  /* Orange for sidebar active/accent (dark) */
+  --sidebar-primary: oklch(0.72 0.19 46);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.269 0.02 46);
+  --sidebar-accent-foreground: oklch(0.72 0.19 46);
   --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --sidebar-ring: oklch(0.72 0.19 46);
 }
 
 @theme inline {
@@ -102,6 +107,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-orange-50: #fff7ed;
+  --color-orange-100: #ffedd5;
+  --color-orange-500: #e67e22;
+  --color-orange-600: #e67e22;
+  --color-orange-700: #d35400;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -122,5 +132,224 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Prevent double-tap zoom on the whole page — keeps native scroll intact */
+    touch-action: pan-x pan-y;
   }
+  /* Eliminate the 300ms tap delay on all interactive elements */
+  button,
+  [role="button"],
+  a,
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+}
+
+/* ─── TiiBnTick Design System ─── */
+
+.tiibtick {
+  /* ── Colors ── */
+  --tt-bg: #faf8ff;
+  --tt-surface: #faf8ff;
+  --tt-surface-bright: #faf8ff;
+  --tt-surface-container-lowest: #ffffff;
+  --tt-surface-container-low: #f2f3ff;
+  --tt-surface-container: #eaedff;
+  --tt-surface-container-high: #e2e7ff;
+  --tt-surface-container-highest: #dae2fd;
+  --tt-surface-dim: #d2d9f4;
+  --tt-surface-gray: #F8FAFC;
+  --tt-on-background: #131b2e;
+  --tt-on-surface: #131b2e;
+  --tt-on-surface-variant: #6b4c3b;
+  --tt-primary: #f97316;
+  --tt-on-primary: #ffffff;
+  --tt-primary-container: #ea580c;
+  --tt-primary-fixed: #ffedd5;
+  --tt-on-primary-fixed: #431407;
+  --tt-on-primary-fixed-variant: #c2410c;
+  --tt-inverse-primary: #fdba74;
+  --tt-secondary: #0058be;
+  --tt-on-secondary: #ffffff;
+  --tt-secondary-container: #2170e4;
+  --tt-secondary-fixed: #adc6ff;
+  --tt-secondary-fixed-dim: #adc6ff;
+  --tt-on-secondary-fixed: #001a42;
+  --tt-on-secondary-fixed-variant: #004395;
+  --tt-tertiary: #0076d2;
+  --tt-on-tertiary: #ffffff;
+  --tt-tertiary-container: #0076d2;
+  --tt-tertiary-fixed: #d4e3ff;
+  --tt-tertiary-fixed-dim: #a4c9ff;
+  --tt-on-tertiary-fixed: #001c39;
+  --tt-on-tertiary-container: #fdfcff;
+  --tt-error: #ba1a1a;
+  --tt-on-error: #ffffff;
+  --tt-error-container: #ffdad6;
+  --tt-outline: #b07050;
+  --tt-outline-variant: #f0cdb8;
+  --tt-border-subtle: #E2E8F0;
+  --tt-success-green: #10B981;
+  --tt-inverse-surface: #283044;
+  --tt-inverse-on-surface: #eef0ff;
+  --tt-surface-variant: #ffeadc;
+  color-scheme: light;
+
+  /* ── Font ── */
+  font-family: var(--font-hanken), 'Hanken Grotesk', sans-serif;
+
+  /* ── Border Radius (TiiBnTick: tiny radii) ── */
+  --tt-radius: 0.125rem;     /* 2px */
+  --tt-radius-lg: 0.25rem;   /* 4px */
+  --tt-radius-xl: 0.5rem;    /* 8px */
+  --tt-radius-full: 0.75rem; /* 12px */
+
+  /* ── Spacing ── */
+  --tt-gutter: 24px;
+  --tt-container: 1280px;
+  --tt-margin-m: 16px;
+  --tt-margin-d: 40px;
+}
+
+/* ── Typography Scale ── */
+.tiibtick .tt-headline-xl  { font-size: 48px; line-height: 56px; font-weight: 800; letter-spacing: -0.02em; }
+.tiibtick .tt-headline-lg  { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; }
+.tiibtick .tt-headline-md  { font-size: 24px; line-height: 32px; font-weight: 600; }
+.tiibtick .tt-body-lg      { font-size: 18px; line-height: 28px; font-weight: 400; }
+.tiibtick .tt-body-md      { font-size: 16px; line-height: 24px; font-weight: 400; }
+.tiibtick .tt-label-bold   { font-size: 14px; line-height: 20px; font-weight: 700; }
+.tiibtick .tt-label-sm     { font-size: 12px; line-height: 16px; font-weight: 500; }
+
+/* ── Sidebar ── */
+.tiibtick .tt-sidebar-link {
+  transition: all 0.2s ease;
+  border-right: 4px solid transparent;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+}
+.tiibtick .tt-sidebar-link:hover {
+  background-color: var(--tt-surface-container);
+}
+.tiibtick .tt-sidebar-link.active {
+  background-color: var(--tt-primary-fixed);
+  color: var(--tt-on-primary-fixed-variant);
+  border-right: 4px solid var(--tt-on-primary-fixed-variant);
+  font-weight: 700;
+}
+
+/* ── Content Card ── */
+.tiibtick .tt-content-card {
+  border: 1px solid var(--tt-border-subtle);
+  transition: box-shadow 0.2s ease;
+}
+.tiibtick .tt-content-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* ── Glass Nav ── */
+.tiibtick .tt-glass-nav {
+  background: rgba(250, 248, 255, 0.8);
+  backdrop-filter: blur(12px);
+}
+
+/* ── Checkbox override ── */
+.tiibtick input[type="checkbox"] {
+  border-radius: var(--tt-radius);
+  border-color: var(--tt-outline);
+  accent-color: var(--tt-primary);
+}
+.tiibtick input[type="checkbox"]:checked {
+  background-color: var(--tt-primary);
+  border-color: var(--tt-primary);
+}
+
+/* ── Parcel type cards ── */
+.tiibtick .tt-parcel-card {
+  transition: all 0.2s ease;
+}
+.tiibtick .tt-parcel-card:hover {
+  border-color: var(--tt-primary) !important;
+}
+
+/* ── Input fields ── */
+.tiibtick input[type="time"],
+.tiibtick input[type="number"],
+.tiibtick input[type="text"] {
+  font-family: 'Hanken Grotesk', sans-serif;
+}
+.tiibtick input[type="time"]:focus,
+.tiibtick input[type="number"]:focus,
+.tiibtick input[type="text"]:focus {
+  border-color: var(--tt-primary) !important;
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tt-primary) 30%, transparent);
+}
+
+/* ── Switch override ── */
+.tiibtick [data-slot="switch"] {
+  height: 1.5rem !important;
+  width: 2.75rem !important;
+  border-radius: 9999px !important;
+}
+.tiibtick [data-slot="switch"][data-state="checked"] {
+  background-color: var(--tt-primary) !important;
+}
+.tiibtick [data-slot="switch-thumb"] {
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+}
+
+/* ─────────────────────────────────────────────────────
+   TiiBnTick Global Orange Harmonization
+   Applies to ALL pages (expedition, inscription, landing)
+   ───────────────────────────────────────────────────── */
+
+/* Custom scrollbar with orange accent */
+:root {
+  --tbt-orange: #e67e22;
+  --tbt-orange-light: #f97316;
+  --tbt-orange-dark: #d35400;
+  --tbt-orange-50: #fff7ed;
+  --tbt-orange-100: #ffedd5;
+}
+
+/* Focus rings use orange universally */
+*:focus-visible {
+  outline-color: var(--tbt-orange) !important;
+}
+
+/* Primary buttons: orange */
+.btn-primary,
+[class*="bg-orange-500"],
+[class*="bg-orange-600"] {
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+/* Input focus borders: orange */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--tbt-orange) !important;
+  box-shadow: 0 0 0 2px rgba(230, 126, 34, 0.2) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--tbt-orange);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tbt-orange-dark);
 }

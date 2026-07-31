@@ -3,7 +3,33 @@ import { db } from '@/lib/db'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { deliveryPersonId } = await request.json()
+  const body = await request.json()
+  const { deliveryPersonId, proposedAmount, message } = body
+
+  if (!deliveryPersonId) {
+    return NextResponse.json({ message: 'deliveryPersonId required' }, { status: 400 })
+  }
+
+  const announcement = await db.announcement.findUnique({ where: { id } })
+  if (!announcement) {
+    return NextResponse.json({ message: 'Announcement not found' }, { status: 404 })
+  }
+  if (announcement.status !== 'PUBLISHED') {
+    return NextResponse.json({ message: 'Announcement is not open for subscriptions' }, { status: 400 })
+  }
+
+  const isQuote = announcement.pricingMode === 'QUOTE' || announcement.platform === 'FREELANCER'
+
+  // Freelancer / QUOTE : le livreur doit proposer un montant
+  if (isQuote) {
+    const amount = Number(proposedAmount)
+    if (!amount || amount <= 0) {
+      return NextResponse.json(
+        { message: 'proposedAmount is required for Freelancer / QUOTE announcements' },
+        { status: 400 }
+      )
+    }
+  }
 
   const existing = await db.subscription.findUnique({
     where: {
@@ -15,16 +41,37 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   })
 
   if (existing) {
-    return NextResponse.json({ message: 'Already subscribed' }, { status: 409 })
+    // Mise à jour de l'offre (contre-proposition)
+    const updated = await db.subscription.update({
+      where: { id: existing.id },
+      data: {
+        proposedAmount: isQuote ? Number(proposedAmount) : null,
+        message: message ?? existing.message,
+        status: isQuote ? 'PENDING' : existing.status,
+      },
+    })
+    return NextResponse.json({
+      success: true,
+      message: isQuote ? 'Offer updated' : 'Already subscribed',
+      subscriptionId: updated.id,
+      proposedAmount: updated.proposedAmount,
+    })
   }
 
-  await db.subscription.create({
+  const created = await db.subscription.create({
     data: {
       announcementId: id,
       deliveryPersonId,
       status: 'PENDING',
+      proposedAmount: isQuote ? Number(proposedAmount) : null,
+      message: message || '',
     },
   })
 
-  return NextResponse.json({ success: true, message: 'Subscribed successfully' })
+  return NextResponse.json({
+    success: true,
+    message: isQuote ? 'Offer submitted' : 'Subscribed successfully',
+    subscriptionId: created.id,
+    proposedAmount: created.proposedAmount,
+  })
 }

@@ -1,4 +1,5 @@
 'use client'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -28,6 +29,7 @@ import {
   UserCheck,
   LogOut,
   X,
+  Menu,
   MoreHorizontal,
   MapPin,
   Bike,
@@ -435,7 +437,7 @@ function SuperAdminDashboard() {
       case 'REJECTED':
         return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" /> Rejeté</Badge>
       case 'SUSPENDED':
-        return <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200"><AlertTriangle className="w-3 h-3 mr-1" /> Suspendu</Badge>
+        return <Badge variant="outline" className="bg-primary/10 text-orange-700 border-orange-200"><AlertTriangle className="w-3 h-3 mr-1" /> Suspendu</Badge>
       case 'REVOKED':
         return <Badge variant="destructive"><Ban className="w-3 h-3 mr-1" /> Révoqué</Badge>
       default:
@@ -448,7 +450,7 @@ function SuperAdminDashboard() {
       case 'DELIVERY':
         return <Badge variant="secondary" className="bg-orange-600 text-white border-orange-600">Livreur</Badge>
       case 'CLIENT':
-        return <Badge variant="secondary" className="bg-white text-orange-700 border-orange-300">Client</Badge>
+        return <Badge variant="secondary" className="bg-card text-orange-700 border-orange-300">Client</Badge>
       case 'AGENCY':
         return <Badge variant="secondary" className="bg-purple-50 text-purple-700 border-purple-200">Agence</Badge>
       case 'POINT':
@@ -520,12 +522,12 @@ function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen flex bg-background">
-      {/* Sidebar - Vertical à gauche, toujours visible */}
-      <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-orange-600 dark:bg-orange-700 flex flex-col border-r border-orange-700">
+      {/* Sidebar desktop */}
+      <aside className="hidden md:flex fixed left-0 top-0 z-40 h-screen w-64 bg-orange-600 dark:bg-orange-700 flex-col border-r border-orange-700">
         {/* Logo */}
         <div className="h-20 flex items-center justify-center px-4 border-b border-orange-700">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 bg-card rounded-lg flex items-center justify-center flex-shrink-0">
               <Package className="w-6 h-6 text-orange-600" />
             </div>
             <div className="text-white">
@@ -549,7 +551,7 @@ function SuperAdminDashboard() {
                 className={cn(
                   'w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all',
                   isActive
-                    ? 'bg-white text-orange-600 font-semibold shadow-md'
+                    ? 'bg-card text-orange-600 font-semibold shadow-md'
                     : 'text-white hover:bg-orange-500/50 hover:text-white'
                 )}
               >
@@ -582,30 +584,123 @@ function SuperAdminDashboard() {
         </div>
       </aside>
 
+      {/* Sidebar mobile overlay */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 h-full w-64 bg-orange-600 dark:bg-orange-700 flex flex-col border-r border-orange-700 shadow-2xl">
+            <div className="h-20 flex items-center justify-between px-4 border-b border-orange-700">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-card rounded-lg flex items-center justify-center flex-shrink-0">
+                  <Package className="w-6 h-6 text-orange-600" />
+                </div>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold leading-tight">
+                    TiiB<span className="text-orange-200">n</span>Tick
+                  </h1>
+                  <p className="text-xs text-orange-100">Super Admin</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-white p-2 rounded-lg hover:bg-orange-500/50"
+                aria-label="Fermer le menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+              {sidebarItems.map((item) => {
+                const Icon = item.icon
+                const isActive = activeView === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => { setActiveView(item.id); setMobileMenuOpen(false) }}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all',
+                      isActive
+                        ? 'bg-card text-orange-600 font-semibold shadow-md'
+                        : 'text-white hover:bg-orange-500/50 hover:text-white'
+                    )}
+                  >
+                    <Icon className="w-5 h-5 flex-shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </nav>
+
+            <div className="p-4 border-t border-orange-700">
+              <div className="flex items-center gap-3 text-white">
+                <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center font-semibold flex-shrink-0">
+                  {adminName.split(' ').map(n => n[0]).join('')}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate text-sm">{adminName}</p>
+                  <p className="text-xs text-orange-100 truncate">{adminEmail}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="flex-shrink-0 text-white hover:text-white hover:bg-orange-500/50"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-h-screen ml-64">
+      <div className="flex-1 flex flex-col min-h-screen ml-0 md:ml-64">
         {/* Top Bar */}
-        <header className="h-16 border-b bg-white dark:bg-gray-800 sticky top-0 z-30 flex items-center justify-between px-6">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">
+        <header className="h-16 border-b bg-background/95 backdrop-blur border-border sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              variant="outline"
+              size="icon"
+              className="md:hidden shrink-0"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Ouvrir le menu"
+            >
+              <Menu className="w-5 h-5" />
+            </Button>
+            <h2 className="text-lg sm:text-xl font-semibold text-foreground truncate">
               {activeView === 'dashboard' && 'Dashboard'}
               {activeView === 'registrations' && 'Demandes d\'inscription'}
               {activeView === 'accounts' && 'Gestion des comptes'}
               {activeView === 'subscriptions' && 'Gestion des Abonnements'}
             </h2>
           </div>
-          <Button
-            onClick={() => { fetchRegistrations(); fetchAccounts() }}
-            variant="outline"
-            size="sm"
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Actualiser
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle />
+            <Button
+              onClick={() => { fetchRegistrations(); fetchAccounts() }}
+              variant="outline"
+              size="sm"
+            >
+              <RefreshCw className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Actualiser</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="md:hidden text-red-600 hover:text-red-700 hover:bg-red-50"
+              onClick={handleLogout}
+              aria-label="Déconnexion"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
         </header>
 
         {/* Content */}
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 p-4 sm:p-6 overflow-auto">
           {/* Dashboard View */}
           {activeView === 'dashboard' && (
             <div className="space-y-6">
@@ -702,7 +797,7 @@ function SuperAdminDashboard() {
                     <CardDescription className="text-xs md:text-sm">Activez les abonnements des livreurs</CardDescription>
                   </CardHeader>
                   <div className="absolute inset-0 flex items-center justify-center bg-white/60 rounded-lg">
-                    <Badge variant="outline" className="bg-gray-100 text-gray-500 border-gray-300 text-xs">Bientôt disponible</Badge>
+                    <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-xs">Bientôt disponible</Badge>
                   </div>
                 </Card>
               </div>
@@ -750,7 +845,7 @@ function SuperAdminDashboard() {
                             {/* Name and Vehicle Info */}
                             <div className="flex-1 min-w-0">
                               <div className="font-semibold text-sm truncate">{request.name}</div>
-                              <div className="text-xs text-gray-600 truncate">
+                              <div className="text-xs text-muted-foreground truncate">
                                 {request.vehicleBrand} {request.vehicleModel}
                               </div>
                             </div>
@@ -758,7 +853,7 @@ function SuperAdminDashboard() {
 
                           {/* Right side - Creation date */}
                           <div className="flex-shrink-0 text-right">
-                            <div className="text-xs text-gray-500">
+                            <div className="text-xs text-muted-foreground">
                               {formatDate(request.createdAt)}
                             </div>
                           </div>
@@ -775,11 +870,11 @@ function SuperAdminDashboard() {
           {activeView === 'accounts' && (
             <div className="space-y-4">
               {/* Filtres */}
-              <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+              <div className="bg-background/95 backdrop-blur border-border p-4 rounded-lg shadow-sm border border-border space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Filtre par type de compte */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-foreground/90 mb-2">
                       Type de compte
                     </label>
                     <div className="flex gap-2">
@@ -787,7 +882,7 @@ function SuperAdminDashboard() {
                         onClick={() => setAccountTypeFilter('all')}
                         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${accountTypeFilter === 'all'
                           ? 'bg-orange-600 text-white'
-                          : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          : 'bg-muted text-foreground hover:bg-muted'
                           }`}
                       >
                         Tous ({accounts.length})
@@ -796,7 +891,7 @@ function SuperAdminDashboard() {
                         onClick={() => setAccountTypeFilter('DELIVERY')}
                         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${accountTypeFilter === 'DELIVERY'
                           ? 'bg-orange-600 text-white'
-                          : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          : 'bg-muted text-foreground hover:bg-muted'
                           }`}
                       >
                         Livreurs ({accounts.filter(a => a.role === 'DELIVERY').length})
@@ -805,7 +900,7 @@ function SuperAdminDashboard() {
                         onClick={() => setAccountTypeFilter('CLIENT')}
                         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${accountTypeFilter === 'CLIENT'
                           ? 'bg-orange-600 text-white'
-                          : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          : 'bg-muted text-foreground hover:bg-muted'
                           }`}
                       >
                         Clients ({accounts.filter(a => a.role === 'CLIENT').length})
@@ -815,7 +910,7 @@ function SuperAdminDashboard() {
 
                   {/* Barre de recherche */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-foreground/90 mb-2">
                       Rechercher
                     </label>
                     <input
@@ -823,7 +918,7 @@ function SuperAdminDashboard() {
                       placeholder="Nom, email..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-4 py-2 rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
                 </div>
@@ -870,7 +965,7 @@ function SuperAdminDashboard() {
                             </TableRow>
                           ) : (
                             getFilteredAccounts().map((account) => (
-                              <TableRow key={account.id} className="cursor-pointer hover:bg-gray-50" onClick={() => handleAccountClick(account)}>
+                              <TableRow key={account.id} className="cursor-pointer hover:bg-muted" onClick={() => handleAccountClick(account)}>
                                 <TableCell>
                                   <div>
                                     <div className="font-medium text-sm md:text-base">{account.name}</div>
@@ -904,7 +999,7 @@ function SuperAdminDashboard() {
                                         size="sm"
                                         variant="outline"
                                         onClick={() => handleSuspendAccount(account)}
-                                        className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                        className="text-orange-600 hover:text-orange-700 hover:bg-primary/10"
                                       >
                                         <AlertTriangle className="w-4 h-4" />
                                       </Button>
@@ -957,11 +1052,11 @@ function SuperAdminDashboard() {
           {activeView === 'subscriptions' && (
             <div className="space-y-6 relative">
               {/* Overlay "Bientôt disponible" */}
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 dark:bg-gray-900/70 rounded-lg backdrop-blur-sm">
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 rounded-lg backdrop-blur-sm">
                 <div className="text-center space-y-3">
-                  <CreditCard className="w-12 h-12 text-gray-400 mx-auto" />
-                  <h3 className="text-xl font-semibold text-gray-500">Bientôt disponible</h3>
-                  <p className="text-sm text-gray-400 max-w-md">La gestion des abonnements sera disponible dans une prochaine mise à jour.</p>
+                  <CreditCard className="w-12 h-12 text-muted-foreground mx-auto" />
+                  <h3 className="text-xl font-semibold text-muted-foreground">Bientôt disponible</h3>
+                  <p className="text-sm text-muted-foreground max-w-md">La gestion des abonnements sera disponible dans une prochaine mise à jour.</p>
                 </div>
               </div>
 
@@ -1048,12 +1143,12 @@ function SuperAdminDashboard() {
                   {/* Photo du Livreur */}
                   {selectedRequest.profilePhoto && (
                     <div>
-                      <h3 className="text-sm font-semibold mb-3 text-gray-900">Photo du Livreur</h3>
+                      <h3 className="text-sm font-semibold mb-3 text-foreground">Photo du Livreur</h3>
                       <div className="flex justify-center">
                         <img
                           src={photoUrl(selectedRequest.profilePhoto)}
                           alt="Photo du livreur"
-                          className="w-32 h-32 rounded-lg object-cover border border-gray-200"
+                          className="w-32 h-32 rounded-lg object-cover border border-border"
                         />
                       </div>
                     </div>
@@ -1061,22 +1156,22 @@ function SuperAdminDashboard() {
 
                   {/* Informations Personnelles */}
                   <div>
-                    <h3 className="text-sm font-semibold mb-3 text-gray-900">Informations Personnelles</h3>
+                    <h3 className="text-sm font-semibold mb-3 text-foreground">Informations Personnelles</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs text-gray-500">Nom Complet</label>
+                        <label className="text-xs text-muted-foreground">Nom Complet</label>
                         <p className="font-medium">{selectedRequest.name}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Email</label>
+                        <label className="text-xs text-muted-foreground">Email</label>
                         <p className="font-medium">{selectedRequest.email}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Téléphone</label>
+                        <label className="text-xs text-muted-foreground">Téléphone</label>
                         <p className="font-medium">{selectedRequest.phone}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Localisation</label>
+                        <label className="text-xs text-muted-foreground">Localisation</label>
                         <p className="font-medium">{selectedRequest.location}</p>
                       </div>
                     </div>
@@ -1086,7 +1181,7 @@ function SuperAdminDashboard() {
                   <div className="grid grid-cols-2 gap-4">
                     {selectedRequest.nineNumber && (
                       <div>
-                        <label className="text-xs text-gray-500">Numéro NINE</label>
+                        <label className="text-xs text-muted-foreground">Numéro NINE</label>
                         <p className="font-mono font-bold text-orange-600">{selectedRequest.nineNumber}</p>
                       </div>
                     )}
@@ -1095,12 +1190,12 @@ function SuperAdminDashboard() {
                   {/* Document NIU */}
                   {selectedRequest.niuPhoto && (
                     <div>
-                      <h3 className="text-sm font-semibold mb-3 text-gray-900">Document NIU</h3>
+                      <h3 className="text-sm font-semibold mb-3 text-foreground">Document NIU</h3>
                       <div className="flex justify-center">
                         <img
                           src={photoUrl(selectedRequest.niuPhoto)}
                           alt="Document NIU"
-                          className="w-full max-h-48 rounded-lg object-cover border border-gray-200"
+                          className="w-full max-h-48 rounded-lg object-cover border border-border"
                         />
                       </div>
                     </div>
@@ -1108,11 +1203,11 @@ function SuperAdminDashboard() {
 
                   {/* Pièce d'Identité */}
                   <div>
-                    <h3 className="text-sm font-semibold mb-3 text-gray-900">Pièce d'Identité</h3>
+                    <h3 className="text-sm font-semibold mb-3 text-foreground">Pièce d'Identité</h3>
                     <div className="space-y-3">
                       {selectedRequest.idCardNumber && (
                         <div>
-                          <label className="text-xs text-gray-500">Numéro CNI</label>
+                          <label className="text-xs text-muted-foreground">Numéro CNI</label>
                           <p className="font-mono font-bold text-orange-600">{selectedRequest.idCardNumber}</p>
                         </div>
                       )}
@@ -1120,21 +1215,21 @@ function SuperAdminDashboard() {
                       <div className="grid grid-cols-2 gap-3">
                         {selectedRequest.idCardRectoPhoto && (
                           <div>
-                            <label className="text-xs text-gray-500 block mb-2">Photo CNI Recto</label>
+                            <label className="text-xs text-muted-foreground block mb-2">Photo CNI Recto</label>
                             <img
                               src={photoUrl(selectedRequest.idCardRectoPhoto)}
                               alt="Photo CNI Recto"
-                              className="w-full max-h-32 rounded-lg object-cover border border-gray-200"
+                              className="w-full max-h-32 rounded-lg object-cover border border-border"
                             />
                           </div>
                         )}
                         {selectedRequest.idCardVersoPhoto && (
                           <div>
-                            <label className="text-xs text-gray-500 block mb-2">Photo CNI Verso</label>
+                            <label className="text-xs text-muted-foreground block mb-2">Photo CNI Verso</label>
                             <img
                               src={photoUrl(selectedRequest.idCardVersoPhoto)}
                               alt="Photo CNI Verso"
-                              className="w-full max-h-32 rounded-lg object-cover border border-gray-200"
+                              className="w-full max-h-32 rounded-lg object-cover border border-border"
                             />
                           </div>
                         )}
@@ -1144,26 +1239,26 @@ function SuperAdminDashboard() {
 
                   {/* Informations Véhicule */}
                   <div>
-                    <h3 className="text-sm font-semibold mb-3 text-gray-900">Informations Véhicule</h3>
+                    <h3 className="text-sm font-semibold mb-3 text-foreground">Informations Véhicule</h3>
                     <div className="grid grid-cols-2 gap-4 mb-4">
                       <div>
-                        <label className="text-xs text-gray-500">Type de Véhicule</label>
+                        <label className="text-xs text-muted-foreground">Type de Véhicule</label>
                         <p className="font-medium">{selectedRequest.vehicleType}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Nom du véhicule</label>
+                        <label className="text-xs text-muted-foreground">Nom du véhicule</label>
                         <p className="font-medium">{selectedRequest.vehicleBrand} {selectedRequest.vehicleModel}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Plaque d'Immatriculation</label>
+                        <label className="text-xs text-muted-foreground">Plaque d'Immatriculation</label>
                         <p className="font-mono font-bold text-lg text-orange-600">{selectedRequest.vehicleRegNumber}</p>
                       </div>
                       {selectedRequest.vehicleColor && (
                         <div>
-                          <label className="text-xs text-gray-500">Couleur</label>
+                          <label className="text-xs text-muted-foreground">Couleur</label>
                           <div className="flex items-center gap-2">
                             <div
-                              className="w-4 h-4 rounded-full border border-gray-200"
+                              className="w-4 h-4 rounded-full border border-border"
                               style={{ backgroundColor: selectedRequest.vehicleColor.toLowerCase() === 'blanc' ? '#ffffff' : selectedRequest.vehicleColor.toLowerCase() === 'noir' ? '#000000' : selectedRequest.vehicleColor }}
                             />
                             <p className="font-medium">{selectedRequest.vehicleColor}</p>
@@ -1175,25 +1270,25 @@ function SuperAdminDashboard() {
                     {/* Photos du Véhicule */}
                     {(selectedRequest.vehicleFrontPhoto || selectedRequest.vehicleBackPhoto) && (
                       <div className="space-y-4">
-                        <div className="text-xs text-gray-500 font-semibold mb-2">Photos du Véhicule</div>
+                        <div className="text-xs text-muted-foreground font-semibold mb-2">Photos du Véhicule</div>
                         <div className="grid grid-cols-2 gap-3">
                           {selectedRequest.vehicleFrontPhoto && (
                             <div>
-                              <label className="text-xs text-gray-500 block mb-2">Vue Avant</label>
+                              <label className="text-xs text-muted-foreground block mb-2">Vue Avant</label>
                               <img
                                 src={photoUrl(selectedRequest.vehicleFrontPhoto)}
                                 alt="Vue avant du véhicule"
-                                className="w-full h-32 rounded-lg object-cover border border-gray-200"
+                                className="w-full h-32 rounded-lg object-cover border border-border"
                               />
                             </div>
                           )}
                           {selectedRequest.vehicleBackPhoto && (
                             <div>
-                              <label className="text-xs text-gray-500 block mb-2">Vue Arrière</label>
+                              <label className="text-xs text-muted-foreground block mb-2">Vue Arrière</label>
                               <img
                                 src={photoUrl(selectedRequest.vehicleBackPhoto)}
                                 alt="Vue arrière du véhicule"
-                                className="w-full h-32 rounded-lg object-cover border border-gray-200"
+                                className="w-full h-32 rounded-lg object-cover border border-border"
                               />
                             </div>
                           )}
@@ -1204,7 +1299,7 @@ function SuperAdminDashboard() {
 
                   {/* Statut */}
                   <div>
-                    <label className="text-xs text-gray-500">Statut</label>
+                    <label className="text-xs text-muted-foreground">Statut</label>
                     <div className="mt-2">
                       {getStatusBadge(selectedRequest.status)}
                     </div>
@@ -1214,7 +1309,7 @@ function SuperAdminDashboard() {
                 <DialogFooter className="gap-2">
                   <Button
                     variant="outline"
-                    className="bg-white text-orange-700 border-orange-300 hover:bg-orange-50"
+                    className="bg-card text-orange-700 border-orange-300 hover:bg-primary/10"
                     onClick={() => {
                       setActionDialog('reject')
                     }}
@@ -1251,12 +1346,12 @@ function SuperAdminDashboard() {
                   {/* Photo d'identité */}
                   {(selectedAccount.photoCard || (accountDetailData && accountDetailData.photoCard)) && (
                     <div>
-                      <h3 className="text-sm font-semibold mb-3 text-gray-900">Photo d'identité</h3>
+                      <h3 className="text-sm font-semibold mb-3 text-foreground">Photo d'identité</h3>
                       <div className="flex justify-center">
                         <img
                           src={photoUrl(accountDetailData?.photoCard || selectedAccount.photoCard)}
                           alt="Photo d'identité"
-                          className="w-32 h-32 rounded-lg object-cover border border-gray-200"
+                          className="w-32 h-32 rounded-lg object-cover border border-border"
                         />
                       </div>
                     </div>
@@ -1264,7 +1359,7 @@ function SuperAdminDashboard() {
 
                   {/* Statut du compte */}
                   <div>
-                    <label className="text-xs text-gray-500">Statut du compte</label>
+                    <label className="text-xs text-muted-foreground">Statut du compte</label>
                     <div className="mt-2">
                       {getStatusBadge(selectedAccount.status)}
                     </div>
@@ -1272,22 +1367,22 @@ function SuperAdminDashboard() {
 
                   {/* Informations Personnelles */}
                   <div>
-                    <h3 className="text-sm font-semibold mb-3 text-gray-900">Informations Personnelles</h3>
+                    <h3 className="text-sm font-semibold mb-3 text-foreground">Informations Personnelles</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs text-gray-500">Nom Complet</label>
+                        <label className="text-xs text-muted-foreground">Nom Complet</label>
                         <p className="font-medium">{selectedAccount.name}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Email</label>
+                        <label className="text-xs text-muted-foreground">Email</label>
                         <p className="font-medium">{selectedAccount.email}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Téléphone</label>
+                        <label className="text-xs text-muted-foreground">Téléphone</label>
                         <p className="font-medium">{selectedAccount.phone}</p>
                       </div>
                       <div>
-                        <label className="text-xs text-gray-500">Rôle</label>
+                        <label className="text-xs text-muted-foreground">Rôle</label>
                         <p className="font-medium">{getRoleBadge(selectedAccount.role)}</p>
                       </div>
                     </div>
@@ -1299,7 +1394,7 @@ function SuperAdminDashboard() {
                       {/* NINE Number */}
                       {accountDetailData.nuiNumber && (
                         <div>
-                          <label className="text-xs text-gray-500">Numéro NINE</label>
+                          <label className="text-xs text-muted-foreground">Numéro NINE</label>
                           <p className="font-mono font-bold text-orange-600">{accountDetailData.nuiNumber}</p>
                         </div>
                       )}
@@ -1307,12 +1402,12 @@ function SuperAdminDashboard() {
                       {/* Document NIU */}
                       {accountDetailData.nuiPhoto && (
                         <div>
-                          <h3 className="text-sm font-semibold mb-3 text-gray-900">Document NIU</h3>
+                          <h3 className="text-sm font-semibold mb-3 text-foreground">Document NIU</h3>
                           <div className="flex justify-center">
                             <img
                               src={photoUrl(accountDetailData.nuiPhoto)}
                               alt="Document NIU"
-                              className="w-full max-h-48 rounded-lg object-cover border border-gray-200"
+                              className="w-full max-h-48 rounded-lg object-cover border border-border"
                             />
                           </div>
                         </div>
@@ -1320,32 +1415,32 @@ function SuperAdminDashboard() {
 
                       {/* Pièce d'Identité */}
                       <div>
-                        <h3 className="text-sm font-semibold mb-3 text-gray-900">Pièce d'Identité</h3>
+                        <h3 className="text-sm font-semibold mb-3 text-foreground">Pièce d'Identité</h3>
                         <div className="space-y-3">
                           {accountDetailData.nationalId && (
                             <div>
-                              <label className="text-xs text-gray-500">Numéro CNI</label>
+                              <label className="text-xs text-muted-foreground">Numéro CNI</label>
                               <p className="font-mono font-bold text-orange-600">{accountDetailData.nationalId}</p>
                             </div>
                           )}
                           <div className="grid grid-cols-2 gap-3">
                             {accountDetailData.cniRecto && (
                               <div>
-                                <label className="text-xs text-gray-500 block mb-2">Photo CNI Recto</label>
+                                <label className="text-xs text-muted-foreground block mb-2">Photo CNI Recto</label>
                                 <img
                                   src={photoUrl(accountDetailData.cniRecto)}
                                   alt="Photo CNI Recto"
-                                  className="w-full max-h-32 rounded-lg object-cover border border-gray-200"
+                                  className="w-full max-h-32 rounded-lg object-cover border border-border"
                                 />
                               </div>
                             )}
                             {accountDetailData.cniVerso && (
                               <div>
-                                <label className="text-xs text-gray-500 block mb-2">Photo CNI Verso</label>
+                                <label className="text-xs text-muted-foreground block mb-2">Photo CNI Verso</label>
                                 <img
                                   src={photoUrl(accountDetailData.cniVerso)}
                                   alt="Photo CNI Verso"
-                                  className="w-full max-h-32 rounded-lg object-cover border border-gray-200"
+                                  className="w-full max-h-32 rounded-lg object-cover border border-border"
                                 />
                               </div>
                             )}
@@ -1355,26 +1450,26 @@ function SuperAdminDashboard() {
 
                       {/* Informations Véhicule */}
                       <div>
-                        <h3 className="text-sm font-semibold mb-3 text-gray-900">Informations Véhicule</h3>
+                        <h3 className="text-sm font-semibold mb-3 text-foreground">Informations Véhicule</h3>
                         <div className="grid grid-cols-2 gap-4 mb-4">
                           <div>
-                            <label className="text-xs text-gray-500">Type de Véhicule</label>
+                            <label className="text-xs text-muted-foreground">Type de Véhicule</label>
                             <p className="font-medium">{accountDetailData.vehicleType}</p>
                           </div>
                           <div>
-                            <label className="text-xs text-gray-500">Nom du véhicule</label>
+                            <label className="text-xs text-muted-foreground">Nom du véhicule</label>
                             <p className="font-medium">{accountDetailData.vehicleBrand} {accountDetailData.vehicleModel}</p>
                           </div>
                           <div>
-                            <label className="text-xs text-gray-500">Plaque d'Immatriculation</label>
+                            <label className="text-xs text-muted-foreground">Plaque d'Immatriculation</label>
                             <p className="font-mono font-bold text-lg text-orange-600">{accountDetailData.vehicleRegNumber}</p>
                           </div>
                           {accountDetailData.vehicleColor && (
                             <div>
-                              <label className="text-xs text-gray-500">Couleur</label>
+                              <label className="text-xs text-muted-foreground">Couleur</label>
                               <div className="flex items-center gap-2">
                                 <div
-                                  className="w-4 h-4 rounded-full border border-gray-200"
+                                  className="w-4 h-4 rounded-full border border-border"
                                   style={{ backgroundColor: accountDetailData.vehicleColor.toLowerCase() === 'blanc' ? '#ffffff' : accountDetailData.vehicleColor.toLowerCase() === 'noir' ? '#000000' : accountDetailData.vehicleColor }}
                                 />
                                 <p className="font-medium">{accountDetailData.vehicleColor}</p>
@@ -1386,25 +1481,25 @@ function SuperAdminDashboard() {
                         {/* Photos du Véhicule */}
                         {(accountDetailData.vehicleFrontPhoto || accountDetailData.vehicleBackPhoto) && (
                           <div className="space-y-4">
-                            <div className="text-xs text-gray-500 font-semibold mb-2">Photos du Véhicule</div>
+                            <div className="text-xs text-muted-foreground font-semibold mb-2">Photos du Véhicule</div>
                             <div className="grid grid-cols-2 gap-3">
                               {accountDetailData.vehicleFrontPhoto && (
                                 <div>
-                                  <label className="text-xs text-gray-500 block mb-2">Vue Avant</label>
+                                  <label className="text-xs text-muted-foreground block mb-2">Vue Avant</label>
                                   <img
                                     src={photoUrl(accountDetailData.vehicleFrontPhoto)}
                                     alt="Vue avant du véhicule"
-                                    className="w-full h-32 rounded-lg object-cover border border-gray-200"
+                                    className="w-full h-32 rounded-lg object-cover border border-border"
                                   />
                                 </div>
                               )}
                               {accountDetailData.vehicleBackPhoto && (
                                 <div>
-                                  <label className="text-xs text-gray-500 block mb-2">Vue Arrière</label>
+                                  <label className="text-xs text-muted-foreground block mb-2">Vue Arrière</label>
                                   <img
                                     src={photoUrl(accountDetailData.vehicleBackPhoto)}
                                     alt="Vue arrière du véhicule"
-                                    className="w-full h-32 rounded-lg object-cover border border-gray-200"
+                                    className="w-full h-32 rounded-lg object-cover border border-border"
                                   />
                                 </div>
                               )}
@@ -1421,7 +1516,7 @@ function SuperAdminDashboard() {
                     <>
                       <Button
                         variant="outline"
-                        className="text-orange-600 border-orange-300 hover:bg-orange-50"
+                        className="text-orange-600 border-orange-300 hover:bg-primary/10"
                         title="Suspendre le compte"
                         onClick={() => {
                           setShowAccountDetail(false)
@@ -1500,7 +1595,7 @@ function SuperAdminDashboard() {
               {actionDialog === 'restore' && selectedAccount && `Êtes-vous sûr de vouloir restaurer le compte de ${selectedAccount.name} ?`}
             </AlertDialogDescription>
             <AlertDialogFooter>
-              <AlertDialogCancel className="text-orange-600 border-orange-600 hover:bg-orange-50 hover:text-orange-700">Annuler</AlertDialogCancel>
+              <AlertDialogCancel className="text-orange-600 border-orange-600 hover:bg-primary/10 hover:text-orange-700">Annuler</AlertDialogCancel>
               <AlertDialogAction
                 onClick={confirmAction}
                 className="bg-orange-600 hover:bg-orange-700"
@@ -1549,7 +1644,7 @@ function SuperAdminDashboard() {
               </div>
             </div>
             <DialogFooter className="sm:justify-end">
-              <Button variant="outline" onClick={() => setActionDialog(null)} className="text-orange-600 border-orange-600 hover:bg-orange-50 hover:text-orange-700">
+              <Button variant="outline" onClick={() => setActionDialog(null)} className="text-orange-600 border-orange-600 hover:bg-primary/10 hover:text-orange-700">
                 Annuler
               </Button>
               <Button

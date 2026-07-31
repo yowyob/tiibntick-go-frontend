@@ -46,7 +46,7 @@ const InputField = ({ icon: Icon, id, error, ...props }: any) => (
     transition={{ duration: 0.3 }}
     className="group"
   >
-    <label htmlFor={id} className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 tracking-wider">
+    <label htmlFor={id} className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
       {props.label}
     </label>
     <div className="relative">
@@ -55,15 +55,15 @@ const InputField = ({ icon: Icon, id, error, ...props }: any) => (
         whileHover={{ scale: 1.1 }}
         transition={{ duration: 0.2 }}
       >
-        <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 group-focus-within:text-orange-500 transition-colors" />
+        <Icon className="w-4 h-4 text-muted-foreground group-focus-within:text-orange-500 transition-colors" />
       </motion.div>
       <input
         id={id}
         {...props}
-        className={`w-full pl-10 pr-3 py-2.5 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border-2 rounded-lg transition-all duration-200 
-          bg-white/80 dark:bg-gray-900/60 backdrop-blur-sm
-          ${error ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-gray-700 focus:border-orange-500 dark:focus:border-orange-500'}
-          focus:ring-2 focus:ring-orange-500/20 focus:bg-white dark:focus:bg-gray-900 shadow-sm hover:shadow-md`}
+        className={`w-full pl-10 pr-3 py-2.5 text-sm text-foreground border-2 rounded-lg transition-all duration-200 
+          bg-card/90 backdrop-blur-sm
+          ${error ? 'border-red-300 focus:border-red-500' : 'border-border focus:border-orange-500 dark:focus:border-orange-500'}
+          focus:ring-2 focus:ring-orange-500/20 focus:bg-card shadow-sm hover:shadow-md`}
       />
       <AnimatePresence>
         {error && (
@@ -88,7 +88,7 @@ const SelectField = ({ icon: Icon, id, error, children, ...props }: any) => (
     transition={{ duration: 0.3 }}
     className="group"
   >
-    <label htmlFor={id} className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 tracking-wider">
+    <label htmlFor={id} className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
       {props.label}
     </label>
     <div className="relative">
@@ -97,20 +97,20 @@ const SelectField = ({ icon: Icon, id, error, children, ...props }: any) => (
         whileHover={{ scale: 1.1 }}
         transition={{ duration: 0.2 }}
       >
-        <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 group-focus-within:text-orange-500 transition-colors" />
+        <Icon className="w-4 h-4 text-muted-foreground group-focus-within:text-orange-500 transition-colors" />
       </motion.div>
       <select
         id={id}
         {...props}
-        className={`w-full pl-10 pr-8 py-2.5 text-sm text-gray-800 dark:text-gray-100 border-2 rounded-lg appearance-none transition-all duration-200 
-          bg-white/80 dark:bg-gray-900/60 backdrop-blur-sm
-          ${error ? 'border-red-300 focus:border-red-500' : 'border-gray-200 dark:border-gray-700 focus:border-orange-500 dark:focus:border-orange-500'}
-          focus:ring-2 focus:ring-orange-500/20 focus:bg-white dark:focus:bg-gray-900 shadow-sm hover:shadow-md cursor-pointer`}
+        className={`w-full pl-10 pr-8 py-2.5 text-sm text-foreground border-2 rounded-lg appearance-none transition-all duration-200 
+          bg-card/90 backdrop-blur-sm
+          ${error ? 'border-red-300 focus:border-red-500' : 'border-border focus:border-orange-500 dark:focus:border-orange-500'}
+          focus:ring-2 focus:ring-orange-500/20 focus:bg-card shadow-sm hover:shadow-md cursor-pointer`}
       >
         {children}
       </select>
       <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-        <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </div>
@@ -124,7 +124,7 @@ const BreakingNewsNotification = ({ isVisible, onClose, onRegister, onContinueWi
       <motion.div initial={{ y: -100, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -100, opacity: 0 }} transition={{ duration: 0.6, ease: "easeOut" }} className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-r from-orange-600 via-orange-500 to-red-500 shadow-2xl">
         <div className="relative overflow-hidden">
           <div className="absolute inset-0 opacity-10">
-            <motion.div animate={{ x: ['0%', '100%'] }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }} className="h-full w-full bg-gradient-to-r from-transparent via-white to-transparent" />
+            <motion.div animate={{ x: ['0%', '100%'] }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }} className="h-full w-full bg-gradient-to-r from-transparent via-background to-transparent" />
           </div>
           <div className="hidden md:block">
             <div className="relative px-4 py-3">
@@ -139,7 +139,7 @@ const BreakingNewsNotification = ({ isVisible, onClose, onRegister, onContinueWi
                   </motion.div>
                 </div>
                 <div className="flex items-center space-x-3 ml-4">
-                  <motion.button onClick={onRegister} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center bg-white text-orange-600 px-4 py-2 rounded-full font-semibold text-sm hover:bg-orange-50 transition-colors shadow-lg"><UserPlus className="w-4 h-4 mr-2" />S'inscrire</motion.button>
+                  <motion.button onClick={onRegister} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="flex items-center bg-card text-orange-600 px-4 py-2 rounded-full font-semibold text-sm hover:bg-primary/10 transition-colors shadow-lg"><UserPlus className="w-4 h-4 mr-2" />S'inscrire</motion.button>
                   <motion.button onClick={onContinueWithout} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="text-white text-sm hover:text-orange-200 transition-colors underline">Continuer sans compte</motion.button>
                   <motion.button onClick={onClose} whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }} className="text-white/80 hover:text-white transition-colors ml-2"><X className="w-5 h-5" /></motion.button>
                 </div>
@@ -154,7 +154,7 @@ const BreakingNewsNotification = ({ isVisible, onClose, onRegister, onContinueWi
             </div>
             <p className="text-white font-medium text-sm text-center mb-3">🎉 Créez votre compte pour un suivi optimal de vos envois !</p>
             <div className="flex flex-col sm:flex-row sm:justify-center sm:space-x-4 space-y-2 sm:space-y-0">
-              <button onClick={onRegister} className="w-full sm:w-auto flex items-center justify-center bg-white text-orange-600 px-4 py-2.5 rounded-full font-semibold text-sm shadow-lg"><UserPlus className="w-4 h-4 mr-2" />S'inscrire gratuitement</button>
+              <button onClick={onRegister} className="w-full sm:w-auto flex items-center justify-center bg-card text-orange-600 px-4 py-2.5 rounded-full font-semibold text-sm shadow-lg"><UserPlus className="w-4 h-4 mr-2" />S'inscrire gratuitement</button>
               <button onClick={onContinueWithout} className="w-full sm:w-auto text-white text-sm hover:text-orange-200">Continuer sans compte</button>
             </div>
           </div>
@@ -267,7 +267,7 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
 
   const handleRegister = () => {
     localStorage.setItem('temp_sender_info_for_registration', JSON.stringify(formData));
-    router.push('/register');
+    router.push('/inscription');
   };
 
   const handleContinueWithout = () => {
@@ -290,81 +290,105 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
     }
     return [];
   })();
+  const resolveProfilePrefill = () => {
+    const fullName = String(currentUser?.full_name || '').trim();
+    const nameParts = fullName ? fullName.split(/\s+/) : [];
+    const firstName = String(
+      (authUser as any)?.firstName || currentUser?.firstName || nameParts[0] || ''
+    ).trim();
+    const lastName = String(
+      (authUser as any)?.lastName || currentUser?.lastName || (nameParts.length > 1 ? nameParts.slice(1).join(' ') : '') || ''
+    ).trim();
+    const rawPhone = String((authUser as any)?.phone || currentUser?.phone || '').trim();
+    const phone = rawPhone.replace(/^\+?237\s?/, '').replace(/\s+/g, '');
+    const email = String((authUser as any)?.email || currentUser?.email || '').trim();
+    const address = String(
+      (authUser as any)?.street || currentUser?.address || currentUser?.lieu_dit || ''
+    ).trim();
+    const city = String((authUser as any)?.city || '').trim();
+    return { firstName, lastName, phone, email, address, city };
+  };
+
   const handleGeolocationRequest = () => {
-    if (navigator.geolocation) {
-      setIsLocating(true);
-      const options = {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
-      };
-      navigator.geolocation.getCurrentPosition(async (position) => {
-        // Reverse geocode to get country/region/city
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json&accept-language=fr`);
-          const geo = await res.json();
-          
-          const countryName = geo?.address?.country || '';
-          const stateName = geo?.address?.state || geo?.address?.region || '';
-          const cityName = geo?.address?.city || geo?.address?.town || geo?.address?.village || '';
-          const displayAddress = geo?.display_name || '';
-          
-          const countryKey = mapCountryNameToKey(countryName) || 'cameroun';
-          const countryData = CENTRAL_AFRICA_COUNTRIES[countryKey as keyof typeof CENTRAL_AFRICA_COUNTRIES];
-          
-          let regionKey = '';
-          if (countryData && stateName) {
-            regionKey = mapRegionNameToKey(countryKey, stateName);
-            if (!regionKey) {
-              // Try with city if state didn't match
-              regionKey = Object.keys(countryData.regions)[0] || '';
-            }
-          }
-          
-          const defaultRegion = countryData?.defaultRegion || 'centre';
-          const defaultCity = countryData?.defaultCity || 'Yaoundé';
-          const resolvedRegion = regionKey || defaultRegion;
-          const resolvedCities = (countryData?.regions as any)?.[resolvedRegion]?.cities || [];
-          const resolvedCity = resolvedCities.includes(cityName) ? cityName : (resolvedCities[0] || defaultCity);
-          
-          setIsSender(true);
-          setFormData(prev => ({
-            ...prev,
-            senderFirstName: currentUser?.firstName || (authUser as any)?.firstName || prev.senderFirstName,
-            senderLastName: currentUser?.lastName || (authUser as any)?.lastName || prev.senderLastName,
-            senderPhone: currentUser?.phone || (authUser as any)?.phone || prev.senderPhone,
-            senderEmail: currentUser?.email || (authUser as any)?.email || prev.senderEmail,
-            senderCountry: countryKey,
-            senderRegion: resolvedRegion,
-            senderCity: resolvedCity,
-            senderAddress: displayAddress,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          }));
-        } catch (e) {
-          console.warn('Reverse geocoding failed:', e);
-          // Fallback: just set coordinates
-          setIsSender(true);
-          setFormData(prev => ({
-            ...prev,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          }));
-        }
-        setIsLocating(false);
-      }, (error) => {
-        console.error('Erreur de géolocalisation', error);
-        let errorMessage = 'Impossible de récupérer votre position.';
-        if (error.code === 1) errorMessage = 'Le navigateur a bloqué l’accès. Réinitialisez les permissions du site dans vos réglages.';
-        else if (error.code === 2) errorMessage = 'Position indisponible. Activez le GPS de votre appareil.';
-        else if (error.code === 3) errorMessage = 'Délai d’attente dépassé. Réessayez.';
-        alert(errorMessage);
-        setIsSender(false);
-        setIsLocating(false);
-      }, options);
-    } else {
+    // Charger immédiatement le profil (indépendamment de la géoloc)
+    const profile = resolveProfilePrefill();
+    setIsSender(true);
+    setFormData(prev => ({
+      ...prev,
+      senderFirstName: profile.firstName || prev.senderFirstName,
+      senderLastName: profile.lastName || prev.senderLastName,
+      senderPhone: profile.phone || prev.senderPhone,
+      senderEmail: profile.email || prev.senderEmail,
+      senderAddress: profile.address || prev.senderAddress,
+      senderCity: profile.city || prev.senderCity,
+    }));
+
+    if (!navigator.geolocation) {
       alert('Votre navigateur ne supporte pas la géolocalisation.');
+      return;
     }
+
+    setIsLocating(true);
+    const options = {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    };
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json&accept-language=fr`);
+        const geo = await res.json();
+
+        const countryName = geo?.address?.country || '';
+        const stateName = geo?.address?.state || geo?.address?.region || '';
+        const cityName = geo?.address?.city || geo?.address?.town || geo?.address?.village || '';
+        const displayAddress = geo?.display_name || '';
+
+        const countryKey = mapCountryNameToKey(countryName) || 'cameroun';
+        const countryData = CENTRAL_AFRICA_COUNTRIES[countryKey as keyof typeof CENTRAL_AFRICA_COUNTRIES];
+
+        let regionKey = '';
+        if (countryData && stateName) {
+          regionKey = mapRegionNameToKey(countryKey, stateName);
+          if (!regionKey) {
+            regionKey = Object.keys(countryData.regions)[0] || '';
+          }
+        }
+
+        const defaultRegion = countryData?.defaultRegion || 'centre';
+        const defaultCity = countryData?.defaultCity || 'Yaoundé';
+        const resolvedRegion = regionKey || defaultRegion;
+        const resolvedCities = (countryData?.regions as any)?.[resolvedRegion]?.cities || [];
+        const resolvedCity = resolvedCities.includes(cityName) ? cityName : (resolvedCities[0] || defaultCity);
+
+        setFormData(prev => ({
+          ...prev,
+          senderCountry: countryKey,
+          senderRegion: resolvedRegion,
+          senderCity: resolvedCity || prev.senderCity,
+          senderAddress: displayAddress || prev.senderAddress,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        }));
+      } catch (e) {
+        console.warn('Reverse geocoding failed:', e);
+        setFormData(prev => ({
+          ...prev,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        }));
+      }
+      setIsLocating(false);
+    }, (error) => {
+      console.error('Erreur de géolocalisation', error);
+      let errorMessage = 'Impossible de récupérer votre position.';
+      if (error.code === 1) errorMessage = 'Le navigateur a bloqué l’accès. Réinitialisez les permissions du site dans vos réglages.';
+      else if (error.code === 2) errorMessage = 'Position indisponible. Activez le GPS de votre appareil.';
+      else if (error.code === 3) errorMessage = 'Délai d’attente dépassé. Réessayez.';
+      alert(errorMessage);
+      // Garder le profil prérempli même si la géoloc échoue
+      setIsLocating(false);
+    }, options);
   };
 
   return (
@@ -377,20 +401,20 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
 
         <div className="relative z-10 flex items-center justify-center min-h-screen p-4">
           <motion.div className="w-full max-w-3xl" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: "easeOut" }}>
-            <motion.div className="bg-white/70 dark:bg-gray-800/60 backdrop-blur-xl rounded-2xl shadow-xl dark:shadow-2xl dark:shadow-orange-900/10 border border-white/50 dark:border-gray-700/50 p-6 sm:p-8" initial={{ y: 20 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
+            <motion.div className="bg-card/95 backdrop-blur-xl rounded-2xl shadow-xl dark:shadow-2xl dark:shadow-orange-900/10 border border-border p-6 sm:p-8" initial={{ y: 20 }} animate={{ y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
               <div className="text-center mb-6">
                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.5, delay: 0.2 }} className="inline-flex items-center justify-center w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-full mb-3">
                   <Send className="w-8 h-8 text-orange-600 dark:text-orange-400" />
                 </motion.div>
-                <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }} className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-1">
+                <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }} className="text-2xl font-bold text-foreground mb-1">
                   Informations expéditeur
                 </motion.h2>
-                <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.4 }} className="text-sm text-gray-500 dark:text-gray-400">
+                <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.4 }} className="text-sm text-muted-foreground">
                   Renseignez vos coordonnées pour l'envoi
                 </motion.p>
               </div>
 
-              <div className="mb-6 flex flex-col items-center justify-center bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl border border-orange-100 dark:border-orange-800/30">
+              <div className="mb-6 flex flex-col items-center justify-center bg-primary/10 dark:bg-orange-900/20 p-4 rounded-xl border border-orange-100 dark:border-orange-800/30">
                 <div className={`flex items-center space-x-3 cursor-pointer ${isLocating ? 'opacity-50 pointer-events-none' : ''}`} onClick={() => {
                   if (isLocating) return;
                   if (!isSender) {
@@ -401,14 +425,14 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
                     setFormData(prev => ({ ...prev, latitude: undefined, longitude: undefined }));
                   }
                 }}>
-                  <div className={`relative w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${isSender ? 'border-orange-600 bg-orange-600' : 'border-gray-400 bg-white'}`}>
+                  <div className={`relative w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${isSender ? 'border-orange-600 bg-orange-600' : 'border-muted-foreground/50 bg-card'}`}>
                     {isLocating ? (
                       <div className="w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full animate-spin absolute" />
                     ) : (
-                      isSender && <div className="w-2.5 h-2.5 rounded-full bg-white" />
+                      isSender && <div className="w-2.5 h-2.5 rounded-full bg-card" />
                     )}
                   </div>
-                  <span className={`font-medium ${isSender ? 'text-orange-700 dark:text-orange-400' : 'text-gray-600 dark:text-gray-300'}`}>
+                  <span className={`font-medium ${isSender ? 'text-orange-700 dark:text-orange-400' : 'text-muted-foreground'}`}>
                     {isLocating ? "Acquisition de la position..." : "Je suis l'expéditeur (Utiliser ma position actuelle)"}
                   </span>
                 </div>
@@ -442,8 +466,8 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
                   <InputField icon={Mail} type="email" id="senderEmail" name="senderEmail" value={formData.senderEmail} onChange={handleChange} label="Email" placeholder="nom@exemple.com" error={errors.senderEmail} />
                 </div>
 
-                {!isSender && (
-                  <>
+                
+                <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <SelectField icon={Globe} id="senderCountry" name="senderCountry" value={formData.senderCountry} onChange={handleChange} label="Pays" error={errors.senderCountry}>
                         <option value="">Sélectionner un pays</option>
@@ -487,7 +511,7 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
                     </div>
 
 
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 tracking-wider">
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
                       Adresse Complète
                     </label>
                     <AddressAutocomplete
@@ -517,7 +541,7 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
                     />
                     {errors.senderAddress && <p className="text-[10px] text-red-500 mt-1">{errors.senderAddress}</p>}
                   </>
-                )}
+
 
                 <AnimatePresence>
                   {Object.values(errors).some(error => error) && (
@@ -528,7 +552,7 @@ export default function SenderInfoStep({ initialData, onContinue, currentUser }:
                 </AnimatePresence>
 
                 <div className="pt-4 flex justify-end">
-                  <motion.button type="submit" disabled={isSubmitting} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className={`inline-flex items-center justify-center px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 shadow-lg hover:shadow-xl ${isSubmitting ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800'} text-white transform hover:-translate-y-0.5`}>
+                  <motion.button type="submit" disabled={isSubmitting} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className={`inline-flex items-center justify-center px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 shadow-lg hover:shadow-xl ${isSubmitting ? 'bg-muted-foreground/50 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800'} text-white transform hover:-translate-y-0.5`}>
                     <AnimatePresence mode="wait">
                       {isSubmitting ? (
                         <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center">

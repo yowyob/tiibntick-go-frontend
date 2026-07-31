@@ -104,12 +104,12 @@ export default function PreExpeditionPage() {
     )
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-muted flex items-center justify-center p-4">
             <div className="w-full max-w-lg">
                 <Button
                     variant="ghost"
                     onClick={() => step === 'form' ? setStep('question') : router.back()}
-                    className="mb-4 text-gray-600 hover:text-gray-900"
+                    className="mb-4 text-muted-foreground hover:text-foreground"
                 >
                     <ArrowLeft className="w-4 h-4 mr-2" /> Retour
                 </Button>
@@ -122,10 +122,10 @@ export default function PreExpeditionPage() {
                             <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-2">
                                 <Contact className="w-8 h-8 text-orange-600" />
                             </div>
-                            <h2 className="text-2xl font-bold text-gray-900">
+                            <h2 className="text-2xl font-bold text-foreground">
                                 L'expéditeur ou le destinataire est-il l'un de vos contacts ?
                             </h2>
-                            <p className="text-gray-500 text-sm">
+                            <p className="text-muted-foreground text-sm">
                                 Si vous avez déjà enregistré cette personne, gagnez du temps en la sélectionnant directement.
                             </p>
 
@@ -139,7 +139,7 @@ export default function PreExpeditionPage() {
                                 <Button
                                     variant="outline"
                                     onClick={handleContinueWithoutContact}
-                                    className="border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold h-12 text-base"
+                                    className="border-border text-foreground/90 hover:bg-muted font-semibold h-12 text-base"
                                 >
                                     Non, créer une nouvelle expédition
                                 </Button>
@@ -149,13 +149,13 @@ export default function PreExpeditionPage() {
 
                     {step === 'form' && (
                         <>
-                            <CardHeader className="bg-gray-50 border-b border-gray-100 pb-6 px-8">
+                            <CardHeader className="bg-muted border-b border-border pb-6 px-8">
                                 <CardTitle className="text-xl">Sélectionnez vos contacts</CardTitle>
                                 <CardDescription>
                                     Cochez les rôles correspondant à vos contacts.
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="p-8 space-y-8 bg-white">
+                            <CardContent className="p-8 space-y-8 bg-card">
 
                                 {/* Expéditeur */}
                                 <div className="space-y-4">
@@ -168,7 +168,7 @@ export default function PreExpeditionPage() {
                                         />
                                         <label
                                             htmlFor="sender-checkbox"
-                                            className="text-base font-semibold leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer text-gray-800"
+                                            className="text-base font-semibold leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer text-foreground"
                                         >
                                             L'Expéditeur est un contact
                                         </label>
@@ -176,7 +176,7 @@ export default function PreExpeditionPage() {
 
                                     {isSenderContact && (
                                         <div className="pl-7">
-                                            <div className="p-4 rounded-xl border border-gray-100 bg-gray-50">
+                                            <div className="p-4 rounded-xl border border-border bg-muted">
                                                 {selectedSender ? (
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-3">
@@ -184,14 +184,14 @@ export default function PreExpeditionPage() {
                                                                 {selectedSender.firstName.charAt(0)}{selectedSender.lastName.charAt(0)}
                                                             </div>
                                                             <div>
-                                                                <p className="font-semibold text-gray-900">{selectedSender.firstName} {selectedSender.lastName}</p>
-                                                                <p className="text-sm text-gray-500">{selectedSender.phone}</p>
+                                                                <p className="font-semibold text-foreground">{selectedSender.firstName} {selectedSender.lastName}</p>
+                                                                <p className="text-sm text-muted-foreground">{selectedSender.phone}</p>
                                                             </div>
                                                         </div>
                                                     </div>
                                                 ) : (
                                                     <div className="text-center py-4">
-                                                        <p className="text-sm text-gray-500 mb-3">Aucun contact sélectionné</p>
+                                                        <p className="text-sm text-muted-foreground mb-3">Aucun contact sélectionné</p>
                                                     </div>
                                                 )}
 
@@ -199,7 +199,7 @@ export default function PreExpeditionPage() {
                                                     variant="outline"
                                                     size="sm"
                                                     onClick={() => handleSelectContactAction('sender')}
-                                                    className="w-full mt-4 border-orange-200 text-orange-700 hover:bg-orange-50 font-medium"
+                                                    className="w-full mt-4 border-orange-200 text-orange-700 hover:bg-primary/10 font-medium"
                                                 >
                                                     {selectedSender ? 'Changer de contact' : 'Choisir un contact'}
                                                 </Button>
@@ -219,7 +219,7 @@ export default function PreExpeditionPage() {
                                         />
                                         <label
                                             htmlFor="recipient-checkbox"
-                                            className="text-base font-semibold leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer text-gray-800"
+                                            className="text-base font-semibold leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer text-foreground"
                                         >
                                             Le Destinataire est un contact
                                         </label>
@@ -227,7 +227,7 @@ export default function PreExpeditionPage() {
 
                                     {isRecipientContact && (
                                         <div className="pl-7">
-                                            <div className="p-4 rounded-xl border border-gray-100 bg-gray-50">
+                                            <div className="p-4 rounded-xl border border-border bg-muted">
                                                 {selectedRecipient ? (
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-3">
@@ -235,14 +235,14 @@ export default function PreExpeditionPage() {
                                                                 {selectedRecipient.firstName.charAt(0)}{selectedRecipient.lastName.charAt(0)}
                                                             </div>
                                                             <div>
-                                                                <p className="font-semibold text-gray-900">{selectedRecipient.firstName} {selectedRecipient.lastName}</p>
-                                                                <p className="text-sm text-gray-500">{selectedRecipient.phone}</p>
+                                                                <p className="font-semibold text-foreground">{selectedRecipient.firstName} {selectedRecipient.lastName}</p>
+                                                                <p className="text-sm text-muted-foreground">{selectedRecipient.phone}</p>
                                                             </div>
                                                         </div>
                                                     </div>
                                                 ) : (
                                                     <div className="text-center py-4">
-                                                        <p className="text-sm text-gray-500 mb-3">Aucun contact sélectionné</p>
+                                                        <p className="text-sm text-muted-foreground mb-3">Aucun contact sélectionné</p>
                                                     </div>
                                                 )}
 
@@ -259,10 +259,10 @@ export default function PreExpeditionPage() {
                                     )}
                                 </div>
 
-                                <div className="pt-4 mt-6 border-t border-gray-100 flex items-center gap-3">
+                                <div className="pt-4 mt-6 border-t border-border flex items-center gap-3">
                                     <Button
                                         variant="outline"
-                                        className="flex-1 font-semibold text-gray-700"
+                                        className="flex-1 font-semibold text-foreground/90"
                                         onClick={() => router.back()}
                                     >
                                         Retour
@@ -284,16 +284,16 @@ export default function PreExpeditionPage() {
 
             {/* Modal / Dialog Contact Selection */}
             <Dialog open={contactDialogOpen} onOpenChange={setContactDialogOpen}>
-                <DialogContent className="max-w-md bg-white">
+                <DialogContent className="max-w-md bg-card">
                     <DialogHeader className="pb-4 border-b">
                         <DialogTitle>Choisir un contact</DialogTitle>
                     </DialogHeader>
                     <div className="py-4">
                         <div className="relative mb-4">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                             <Input
                                 placeholder="Rechercher par nom, prénom ou téléphone..."
-                                className="pl-9 bg-gray-50 border-gray-200"
+                                className="pl-9 bg-muted border-border"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
@@ -301,7 +301,7 @@ export default function PreExpeditionPage() {
 
                         <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-2">
                             {filteredContacts.length === 0 ? (
-                                <div className="text-center py-8 text-gray-500">
+                                <div className="text-center py-8 text-muted-foreground">
                                     <UserCircle className="w-10 h-10 mx-auto mb-2 text-gray-300" />
                                     <p>Aucun contact trouvé</p>
                                 </div>
@@ -310,14 +310,14 @@ export default function PreExpeditionPage() {
                                     <div
                                         key={contact.id}
                                         onClick={() => confirmContactSelection(contact)}
-                                        className="flex items-center gap-3 p-3 rounded-lg border border-gray-100 hover:border-orange-200 hover:bg-orange-50 cursor-pointer transition-colors"
+                                        className="flex items-center gap-3 p-3 rounded-lg border border-border hover:border-orange-200 hover:bg-primary/10 cursor-pointer transition-colors"
                                     >
-                                        <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center font-bold text-gray-600">
+                                        <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center font-bold text-muted-foreground">
                                             {contact.firstName.charAt(0)}{contact.lastName.charAt(0)}
                                         </div>
                                         <div>
-                                            <p className="font-semibold text-gray-900">{contact.firstName} {contact.lastName}</p>
-                                            <p className="text-sm text-gray-500">{contact.phone}</p>
+                                            <p className="font-semibold text-foreground">{contact.firstName} {contact.lastName}</p>
+                                            <p className="text-sm text-muted-foreground">{contact.phone}</p>
                                         </div>
                                     </div>
                                 ))

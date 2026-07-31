@@ -1,6 +1,7 @@
 'use client'
+import { ThemeToggle } from '@/components/theme-toggle'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,21 +15,73 @@ import {
   LayoutDashboard, Megaphone, Truck, History, UserCircle, Target, ArrowUpRight,
   ArrowDownLeft, Wallet as WalletIcon, Eye, EyeOff, Shield, Building2, Send,
   Download, Plus, Search, Calendar as CalendarIcon, CreditCard, Mail, Lock,
-  Loader2, Edit, Trash2, AlertTriangle, Smartphone, XCircle, ClipboardList, ScrollText,
+  Loader2, Edit, Trash2, AlertTriangle, Smartphone, XCircle, ClipboardList, ScrollText, ShieldAlert,
 } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import FloatingChatWidget from '@/components/chat/FloatingChatWidget'
 import { withAuth } from '@/components/hoc/withAuth'
 import { useAuth } from '@/context/AuthContext'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { getRoute } from '@/services/routing'
-import { getPublishedAnnouncements, getDeliveryPersonSubscriptions, AnnouncementResponseDTO } from '@/services/announcementService'
+import { getPublishedAnnouncements, getDeliveryPersonSubscriptions, AnnouncementResponseDTO, subscribeToAnnouncement } from '@/services/announcementService'
 import { updateDeliveryPerson, deleteDeliveryPerson } from '@/services/deliveryPersonService'
+import { getMissions, acceptMission, MissionResponseDTO } from '@/services/missionService'
+import { getPolicies, updatePolicies, FreelancerPolicies } from '@/services/policiesService'
+import { getWalletBalance, getWalletTransactions } from '@/services/walletService'
+import { EarningsChart } from '@/components/charts/earnings-chart'
 import apiClient from '@/lib/axios'
 import { cn } from '@/lib/utils'
+import { SupportHub } from '@/components/support/SupportHub'
+
+const DEFAULT_POLICIES: FreelancerPolicies = {
+  pricing: { pricePerKm: 250, pricePerM3: 1500, waitFeeEnabled: true, waitFeePerMin: 50 },
+  availability: [
+    { day: 'Lundi', start: '08:00', end: '18:00', active: true },
+    { day: 'Mardi', start: '08:00', end: '18:00', active: true },
+    { day: 'Mercredi', start: '08:00', end: '18:00', active: true },
+    { day: 'Jeudi', start: '08:00', end: '18:00', active: true },
+    { day: 'Vendredi', start: '08:00', end: '18:00', active: true },
+    { day: 'Samedi', start: '09:00', end: '13:00', active: false },
+    { day: 'Dimanche', start: '09:00', end: '13:00', active: false },
+  ],
+  acceptedPackages: {
+    documents: true,
+    colisStandard: true,
+    fragile: false,
+    volumineux: false,
+    alimentaire: false,
+    standard: true,
+    perishable: false,
+  },
+  weightRange: { min: 0, max: 50 },
+}
+
+function mapMissionForUI(m: MissionResponseDTO) {
+  const pickupStreet = m.pickupAddress?.street
+    || [m.pickupAddress?.district, m.pickupAddress?.city].filter(Boolean).join(', ')
+    || '—'
+  const deliveryStreet = m.deliveryAddress?.street
+    || [m.deliveryAddress?.district, m.deliveryAddress?.city].filter(Boolean).join(', ')
+    || '—'
+  return {
+    ...m,
+    pickupCity: m.pickupAddress?.city || m.pickupAddress?.district || '—',
+    pickupStreet,
+    deliveryCity: m.deliveryAddress?.city || m.deliveryAddress?.district || '—',
+    deliveryStreet,
+    pickupLat: m.pickupAddress?.latitude,
+    pickupLng: m.pickupAddress?.longitude,
+    deliveryLat: m.deliveryAddress?.latitude,
+    deliveryLng: m.deliveryAddress?.longitude,
+    recipientFirstName: m.shipperFirstName,
+    recipientLastName: m.shipperLastName,
+  }
+}
 
 const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
   ssr: false,
-  loading: () => <div className="w-full h-64 bg-gray-100 animate-pulse rounded-xl" />,
+  loading: () => <div className="w-full h-64 bg-muted animate-pulse rounded-xl" />,
 })
 
 // ── Google Wallet icon ────────────────────────────────────────────
@@ -59,19 +112,6 @@ function fmt(n: number | undefined): string {
 }
 
 // ── Mock data ─────────────────────────────────────────────────────
-const mockTransactions = [
-  { id: 'TXN001', type: 'credit' as const, label: 'Livraison Abidjan → Cocody', amount: 3500, date: '2025-01-15 14:30', status: 'completed' as const },
-  { id: 'TXN002', type: 'credit' as const, label: 'Livraison Plateau → Marcory', amount: 2000, date: '2025-01-15 11:15', status: 'completed' as const },
-  { id: 'TXN003', type: 'debit' as const, label: 'Retrait Mobile Money', amount: 15000, date: '2025-01-14 18:00', status: 'completed' as const },
-  { id: 'TXN004', type: 'credit' as const, label: 'Livraison Yopougon → Zone 4', amount: 4000, date: '2025-01-14 09:45', status: 'completed' as const },
-  { id: 'TXN005', type: 'credit' as const, label: 'Livraison Treichville → Bouaké', amount: 8000, date: '2025-01-13 16:20', status: 'completed' as const },
-  { id: 'TXN006', type: 'debit' as const, label: 'Retrait Mobile Money', amount: 10000, date: '2025-01-12 12:00', status: 'completed' as const },
-  { id: 'TXN007', type: 'credit' as const, label: 'Livraison Bingerville → Abidjan', amount: 2500, date: '2025-01-12 08:30', status: 'pending' as const },
-  { id: 'TXN008', type: 'credit' as const, label: 'Bonus performance', amount: 5000, date: '2025-01-11 20:00', status: 'completed' as const },
-  { id: 'TXN009', type: 'credit' as const, label: 'Livraison Adjamé → Plateau', amount: 3000, date: '2025-01-10 15:10', status: 'completed' as const },
-  { id: 'TXN010', type: 'debit' as const, label: 'Retrait vers compte bancaire', amount: 20000, date: '2025-01-09 10:00', status: 'failed' as const },
-]
-
 const allHistorique = [
   { id: 'TBP-2024-156', customerName: 'Kouassi Mariam', deliveryAddress: 'Marcory, Rue 12', distance: 4.5, earnings: 1200, completedAt: '09:45', completedDate: '27/01/2025', rating: 5, tip: 500, packageType: 'Repas à domicile', pickupAddress: 'Cocody, Rue des Jardins' },
   { id: 'TBP-2024-155', customerName: 'Diop Abib', deliveryAddress: 'Cocody, Deux-Plateaux', distance: 7.2, earnings: 1800, completedAt: '08:30', completedDate: '27/01/2025', rating: 4, tip: 0, packageType: 'Documents urgents', pickupAddress: 'Plateau, Avenue de la République' },
@@ -85,10 +125,22 @@ const allHistorique = [
 
 export function FreelancerDashboard() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { toast } = useToast()
   const { user, logout, login, refreshUser } = useAuth() as any
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('accueil')
+  const supportPrefill = {
+    missionId: searchParams.get('missionId') || undefined,
+    trackingCode: searchParams.get('trackingCode') || undefined,
+    action: (searchParams.get('action') as 'incident' | 'dispute' | null) || undefined,
+    platform: (searchParams.get('platform') as 'GO' | 'FREELANCER' | null) || undefined,
+    respondentId: searchParams.get('respondentId') || undefined,
+  }
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'support') setActiveTab('support')
+  }, [searchParams])
 
   const freelancerInfo = {
     firstName: user?.firstName || 'Freelancer',
@@ -117,6 +169,11 @@ export function FreelancerDashboard() {
     }
     return new Set()
   })
+  const [offerDialogOpen, setOfferDialogOpen] = useState(false)
+  const [offerTarget, setOfferTarget] = useState<AnnouncementResponseDTO | null>(null)
+  const [offerAmount, setOfferAmount] = useState('')
+  const [offerMessage, setOfferMessage] = useState('')
+  const [platformFilter, setPlatformFilter] = useState<'ALL' | 'GO' | 'FREELANCER'>('ALL')
 
   const deliveryPersonIdRef = user?.deliveryPersonId || user?.id
 
@@ -171,35 +228,219 @@ export function FreelancerDashboard() {
       .then(setActiveRoute).catch(() => setActiveRoute(null))
   }, [selectedDelivery])
 
-  const handleAcceptDelivery = async (deliveryId: string) => {
+  const handleAcceptDelivery = async (deliveryId: string, proposedAmount?: number, message?: string) => {
     if (!user?.id) { toast({ title: 'Erreur', description: 'Vous devez être connecté.', variant: 'destructive' }); return }
     setPendingSubscriptions(prev => new Set(prev).add(deliveryId))
     try {
-      const res = await apiClient.post(`/api/announcements/${deliveryId}/subscribe`, { deliveryPersonId: user.deliveryPersonId || user.id })
-      if ([200, 201, 202].includes(res.status)) {
-        setSubscribedIds(prev => { const n = new Set(prev); n.add(deliveryId); try { localStorage.setItem('freelancer_subscribed_ids', JSON.stringify([...n])) } catch { }; return n })
-        toast({ title: 'Demande envoyée', description: 'Votre souscription est en cours de traitement.' })
-      } else { toast({ title: 'Erreur', description: 'Impossible d\'envoyer la demande.', variant: 'destructive' }) }
-    } catch { toast({ title: 'Erreur', description: 'Une erreur réseau est survenue.', variant: 'destructive' }) }
-    finally { setPendingSubscriptions(prev => { const n = new Set(prev); n.delete(deliveryId); return n }) }
+      await subscribeToAnnouncement(deliveryId, {
+        deliveryPersonId: user.deliveryPersonId || user.id,
+        proposedAmount,
+        message,
+      })
+      setSubscribedIds(prev => { const n = new Set(prev); n.add(deliveryId); try { localStorage.setItem('freelancer_subscribed_ids', JSON.stringify([...n])) } catch { }; return n })
+      toast({
+        title: proposedAmount ? 'Offre envoyée' : 'Candidature envoyée',
+        description: proposedAmount
+          ? `Vous avez proposé ${proposedAmount.toLocaleString()} FCFA.`
+          : 'Le client a été informé que vous êtes partant.',
+      })
+      setOfferDialogOpen(false)
+      setOfferTarget(null)
+      setOfferAmount('')
+      setOfferMessage('')
+      fetchMyDeliveries()
+    } catch (e: any) {
+      toast({
+        title: 'Erreur',
+        description: e?.response?.data?.message || 'Une erreur réseau est survenue.',
+        variant: 'destructive',
+      })
+    } finally {
+      setPendingSubscriptions(prev => { const n = new Set(prev); n.delete(deliveryId); return n })
+    }
+  }
+
+  const openInterestOrOffer = (delivery: AnnouncementResponseDTO) => {
+    const isQuote = delivery.pricingMode === 'QUOTE' || delivery.platform === 'FREELANCER'
+    if (isQuote) {
+      setOfferTarget(delivery)
+      setOfferAmount('')
+      setOfferMessage('')
+      setOfferDialogOpen(true)
+    } else {
+      handleAcceptDelivery(delivery.id)
+    }
   }
 
   // ── Wallet state ─────────────────────────────────────────────────
-  const walletData = { totalEarnings: 245000, available: 38500, pending: 6500, thisMonth: 45000, lastMonth: 40200 }
+  const [walletData, setWalletData] = useState({
+    totalEarnings: 0,
+    available: 0,
+    pending: 0,
+    thisMonth: 0,
+    lastMonth: 0,
+  })
+  const [walletTxns, setWalletTxns] = useState<
+    { id: string; type: 'credit' | 'debit'; label: string; amount: number; date: string; status: 'completed' | 'pending' | 'failed' }[]
+  >([])
   const [walletShowBalance, setWalletShowBalance] = useState(true)
   const [walletActiveFilter, setWalletActiveFilter] = useState<'all' | 'credit' | 'debit'>('all')
   const [showRetraitDialog, setShowRetraitDialog] = useState(false)
   const [retraitMethod, setRetraitMethod] = useState<'momo' | 'bank' | null>(null)
   const [retraitAmount, setRetraitAmount] = useState('')
-  const walletFilteredTxns = mockTransactions.filter(t => walletActiveFilter === 'all' ? true : t.type === walletActiveFilter)
+
+  const fetchWallet = useCallback(async () => {
+    const userId = user?.deliveryPersonId || user?.actorId || user?.id
+    const tenantId = user?.tenantId
+    if (!userId || !tenantId) return
+    try {
+      const [balance, txns] = await Promise.all([
+        getWalletBalance(userId, tenantId),
+        getWalletTransactions(userId, tenantId),
+      ])
+      const mapped = txns.map((t) => {
+        const upper = String(t.type || '').toUpperCase()
+        const credit =
+          upper.includes('CREDIT') ||
+          upper.includes('EARN') ||
+          upper.includes('DEPOSIT') ||
+          upper.includes('REFUND') ||
+          (!upper.includes('DEBIT') && !upper.includes('WITHDRAW') && t.amount > 0)
+        const st = String(t.status || 'COMPLETED').toUpperCase()
+        return {
+          id: t.id,
+          type: (credit ? 'credit' : 'debit') as 'credit' | 'debit',
+          label: t.description || t.type || 'Transaction',
+          amount: Math.abs(t.amount),
+          date: t.createdAt ? new Date(t.createdAt).toLocaleString('fr-FR') : '',
+          status: (st.includes('PEND')
+            ? 'pending'
+            : st.includes('FAIL') || st.includes('CANCEL')
+              ? 'failed'
+              : 'completed') as 'completed' | 'pending' | 'failed',
+        }
+      })
+      const earnings = mapped
+        .filter((t) => t.type === 'credit' && t.status === 'completed')
+        .reduce((s, t) => s + t.amount, 0)
+      setWalletData({
+        totalEarnings: earnings,
+        available: balance.available,
+        pending: balance.reserved,
+        thisMonth: 0,
+        lastMonth: 0,
+      })
+      setWalletTxns(mapped)
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de charger le wallet.', variant: 'destructive' })
+    }
+  }, [user?.deliveryPersonId, user?.actorId, user?.id, user?.tenantId, toast])
+
+  useEffect(() => {
+    if (activeTab === 'wallet') fetchWallet()
+  }, [activeTab, fetchWallet])
+
+  const walletFilteredTxns = walletTxns.filter(t => walletActiveFilter === 'all' ? true : t.type === walletActiveFilter)
 
   const handleRetrait = () => {
-    const amount = parseInt(retraitAmount)
-    if (!amount || amount <= 0) { toast({ title: 'Erreur', description: 'Entrez un montant valide', variant: 'destructive' }); return }
-    if (amount > walletData.available) { toast({ title: 'Solde insuffisant', description: 'Le montant dépasse votre solde disponible', variant: 'destructive' }); return }
-    if (amount < 500) { toast({ title: 'Montant minimum', description: 'Le retrait minimum est de 500 FCFA', variant: 'destructive' }); return }
-    toast({ title: 'Demande envoyée', description: `Votre retrait de ${amount.toLocaleString()} FCFA est en cours de traitement.` })
-    setShowRetraitDialog(false); setRetraitAmount(''); setRetraitMethod(null)
+    toast({
+      title: 'Indisponible',
+      description: 'Les retraits wallet seront bientôt disponibles. Aucune transaction n\'a été effectuée.',
+      variant: 'destructive',
+    })
+  }
+
+  // ── Missions state ───────────────────────────────────────────────
+  const [missions, setMissions] = useState<MissionResponseDTO[]>([])
+  const [missionsLoading, setMissionsLoading] = useState(false)
+  const [acceptingMissionId, setAcceptingMissionId] = useState<string | null>(null)
+
+  const fetchMissions = useCallback(async () => {
+    setMissionsLoading(true)
+    try {
+      const data = await getMissions(user?.deliveryPersonId || user?.actorId || user?.id)
+      setMissions(data)
+    } catch (e) {
+      console.error(e)
+      toast({ title: 'Erreur', description: 'Impossible de charger les missions.', variant: 'destructive' })
+    } finally {
+      setMissionsLoading(false)
+    }
+  }, [toast, user?.deliveryPersonId, user?.actorId, user?.id])
+
+  useEffect(() => {
+    if (activeTab === 'missions') fetchMissions()
+  }, [activeTab, fetchMissions])
+
+  const handleAcceptMission = async (missionId: string) => {
+    const freelancerId = user?.deliveryPersonId || user?.id
+    if (!freelancerId) {
+      toast({ title: 'Erreur', description: 'Vous devez être connecté.', variant: 'destructive' })
+      return
+    }
+    setAcceptingMissionId(missionId)
+    try {
+      const ok = await acceptMission(missionId, freelancerId)
+      if (ok) {
+        toast({ title: 'Mission acceptée', description: 'La mission vous a été assignée.' })
+        await fetchMissions()
+      } else {
+        toast({ title: 'Erreur', description: 'Impossible d\'accepter cette mission.', variant: 'destructive' })
+      }
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'accepter cette mission.', variant: 'destructive' })
+    } finally {
+      setAcceptingMissionId(null)
+    }
+  }
+
+  // ── Politiques state ─────────────────────────────────────────────
+  const [policies, setPolicies] = useState<FreelancerPolicies>(DEFAULT_POLICIES)
+  const [policiesLoading, setPoliciesLoading] = useState(false)
+  const [policiesSaving, setPoliciesSaving] = useState(false)
+
+  useEffect(() => {
+    const id = user?.deliveryPersonId || user?.id
+    if (activeTab !== 'politiques' || !id) return
+    let cancelled = false
+    setPoliciesLoading(true)
+    getPolicies(id)
+      .then((data) => {
+        if (cancelled) return
+        setPolicies({
+          ...DEFAULT_POLICIES,
+          ...data,
+          pricing: { ...DEFAULT_POLICIES.pricing, ...data.pricing },
+          availability: data.availability?.length ? data.availability : DEFAULT_POLICIES.availability,
+          acceptedPackages: { ...DEFAULT_POLICIES.acceptedPackages, ...data.acceptedPackages },
+          weightRange: data.weightRange ?? DEFAULT_POLICIES.weightRange,
+        })
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast({ title: 'Erreur', description: 'Impossible de charger les politiques.', variant: 'destructive' })
+        }
+      })
+      .finally(() => { if (!cancelled) setPoliciesLoading(false) })
+    return () => { cancelled = true }
+  }, [activeTab, user?.deliveryPersonId, user?.id, toast])
+
+  const handleSavePolicies = async () => {
+    const id = user?.deliveryPersonId || user?.id
+    if (!id) {
+      toast({ title: 'Erreur', description: 'Identifiant livreur manquant.', variant: 'destructive' })
+      return
+    }
+    setPoliciesSaving(true)
+    try {
+      const updated = await updatePolicies(id, policies)
+      setPolicies(prev => ({ ...prev, ...updated, pricing: { ...prev.pricing, ...updated.pricing }, acceptedPackages: { ...prev.acceptedPackages, ...updated.acceptedPackages } }))
+      toast({ title: 'Enregistré', description: 'Vos politiques ont été mises à jour.' })
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'enregistrer les politiques.', variant: 'destructive' })
+    } finally {
+      setPoliciesSaving(false)
+    }
   }
 
   // ── Historique state ─────────────────────────────────────────────
@@ -274,10 +515,10 @@ export function FreelancerDashboard() {
 
   // ── JSX ──────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-background">
 
       {/* ── Header ── */}
-      <header className="sticky top-0 z-50 bg-white border-b shadow-sm">
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b shadow-sm">
         <div className="max-w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
@@ -287,39 +528,41 @@ export function FreelancerDashboard() {
               </div>
               <div>
                 <h1 className="text-xl font-bold">TiiB<span className="text-orange-500">n</span>Tick</h1>
-                <p className="text-xs text-gray-500">Espace Freelancer</p>
+                <p className="text-xs text-muted-foreground">Espace Freelancer</p>
               </div>
             </div>
 
             {/* Desktop right: profil pill + settings + logout */}
             <div className="hidden md:flex items-center gap-3">
-              <Button variant="ghost" size="icon" className="text-gray-700 hover:text-orange-600 hover:bg-orange-50 transition-colors">
+              <ThemeToggle />
+              <Button variant="ghost" size="icon" className="text-foreground/90 hover:text-orange-600 hover:bg-primary/10 transition-colors">
                 <Bell className="w-5 h-5" />
               </Button>
-              <div className="flex items-center gap-2 px-3 py-2 bg-orange-50 rounded-lg border border-orange-200">
+              <div className="flex items-center gap-2 px-3 py-2 bg-primary/10 rounded-lg border border-orange-200">
                 <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center">
                   <User className="w-4 h-4 text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-900 leading-tight">{freelancerInfo.displayName}</p>
+                  <p className="text-sm font-semibold text-foreground leading-tight">{freelancerInfo.displayName}</p>
                   <div className="flex items-center gap-1">
                     <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                    <span className="text-xs text-gray-600">{freelancerInfo.rating}</span>
+                    <span className="text-xs text-muted-foreground">{freelancerInfo.rating}</span>
                   </div>
                 </div>
               </div>
-              <Button variant="ghost" size="icon" className="opacity-50 cursor-not-allowed" disabled>
+              <Button variant="ghost" size="icon" className="text-foreground/90 hover:text-orange-600 hover:bg-primary/10" onClick={() => setActiveTab('profil')}>
                 <Settings className="w-5 h-5" />
               </Button>
-              <Button variant="ghost" size="icon" className="text-orange-500 hover:text-orange-600 hover:bg-orange-50" onClick={logout}>
+              <Button variant="ghost" size="icon" className="text-orange-500 hover:text-orange-600 hover:bg-primary/10" onClick={logout}>
                 <LogOut className="w-5 h-5" />
               </Button>
             </div>
 
             {/* Mobile hamburger */}
             <div className="md:hidden flex items-center gap-2">
-              <Button variant="ghost" size="icon" className="text-gray-700 hover:text-orange-600 hover:bg-orange-50 transition-colors"><Bell className="w-5 h-5" /></Button>
-              <Button variant="outline" size="icon-lg" className="border-gray-200 active:scale-95 transition-transform"
+              <ThemeToggle />
+              <Button variant="ghost" size="icon" className="text-foreground/90 hover:text-orange-600 hover:bg-primary/10 transition-colors"><Bell className="w-5 h-5" /></Button>
+              <Button variant="outline" size="icon-lg" className="border-border active:scale-95 transition-transform"
                 aria-label={mobileMenuOpen ? 'Fermer' : 'Menu'} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
                 <Menu className="w-6 h-6" />
               </Button>
@@ -334,27 +577,27 @@ export function FreelancerDashboard() {
           {/* Overlay */}
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
           {/* Drawer panel */}
-          <div className="relative ml-auto w-[calc(100%-56px)] max-w-sm bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+          <div className="relative ml-auto w-[calc(100%-56px)] max-w-sm bg-card h-full overflow-y-auto shadow-2xl flex flex-col">
             {/* Drawer header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <span className="text-base font-semibold text-gray-900">Menu</span>
-              <button onClick={() => setMobileMenuOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
-                <X className="w-5 h-5 text-gray-500" />
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <span className="text-base font-semibold text-foreground">Menu</span>
+              <button onClick={() => setMobileMenuOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
 
             {/* User card */}
-            <div className="mx-4 mt-4 mb-2 flex items-center gap-3 p-3 bg-orange-50 rounded-xl border border-orange-100">
+            <div className="mx-4 mt-4 mb-2 flex items-center gap-3 p-3 bg-primary/10 rounded-xl border border-orange-100">
               <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center shrink-0">
                 <User className="w-5 h-5 text-white" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate">
+                <p className="text-sm font-bold text-foreground truncate">
                   {freelancerInfo.displayName}
                 </p>
                 <div className="flex items-center gap-1">
                   <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                  <span className="text-xs text-gray-600">{freelancerInfo.rating}</span>
+                  <span className="text-xs text-muted-foreground">{freelancerInfo.rating}</span>
                 </div>
               </div>
               <Badge className="bg-green-100 text-green-700 border-green-200 text-[10px] shrink-0">En ligne</Badge>
@@ -371,23 +614,28 @@ export function FreelancerDashboard() {
                 { tab: 'profil', icon: <UserCircle className="w-5 h-5" />, label: 'Mon profil' },
                 { tab: 'missions', icon: <ClipboardList className="w-5 h-5" />, label: 'Missions' },
                 { tab: 'politiques', icon: <ScrollText className="w-5 h-5" />, label: 'Politiques' },
+                { tab: 'support', icon: <ShieldAlert className="w-5 h-5" />, label: 'Support' },
               ].map(item => (
                 <button key={item.tab}
                   className={cn('flex items-center gap-4 px-4 py-3 rounded-xl text-left transition-colors w-full',
-                    activeTab === item.tab ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700 hover:bg-gray-50')}
+                    activeTab === item.tab ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90 hover:bg-muted')}
                   onClick={() => { setActiveTab(item.tab); setMobileMenuOpen(false) }}>
-                  <span className={activeTab === item.tab ? 'text-orange-500' : 'text-gray-400'}>{item.icon}</span>
+                  <span className={activeTab === item.tab ? 'text-orange-500' : 'text-muted-foreground'}>{item.icon}</span>
                   <span className="text-sm">{item.label}</span>
                 </button>
               ))}
-              <button className="flex items-center gap-4 px-4 py-3 rounded-xl text-left text-gray-400 cursor-not-allowed w-full" disabled>
-                <Settings className="w-5 h-5 text-gray-300" />
+              <button
+                className={cn('flex items-center gap-4 px-4 py-3 rounded-xl text-left transition-colors w-full',
+                  activeTab === 'profil' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90 hover:bg-muted')}
+                onClick={() => { setActiveTab('profil'); setMobileMenuOpen(false) }}
+              >
+                <Settings className={cn('w-5 h-5', activeTab === 'profil' ? 'text-orange-500' : 'text-muted-foreground')} />
                 <span className="text-sm">Paramètres</span>
               </button>
             </nav>
 
             {/* Logout */}
-            <div className="px-3 py-4 border-t border-gray-100">
+            <div className="px-3 py-4 border-t border-border">
               <button onClick={logout} className="flex items-center gap-4 px-4 py-3 rounded-xl text-red-500 hover:bg-red-50 transition-colors w-full">
                 <LogOut className="w-5 h-5" />
                 <span className="text-sm font-medium">Déconnexion</span>
@@ -401,16 +649,16 @@ export function FreelancerDashboard() {
       <div className="flex flex-1">
 
         {/* Desktop Sidebar */}
-        <aside className="hidden md:flex flex-col w-60 shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-white border-r border-gray-100 overflow-y-auto">
-          <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
+        <aside className="hidden md:flex flex-col w-60 shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-sidebar border-r border-sidebar-border overflow-y-auto">
+          <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
             <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center shrink-0">
               <User className="w-5 h-5 text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-gray-900 truncate">{freelancerInfo.displayName}</p>
+              <p className="text-sm font-bold text-foreground truncate">{freelancerInfo.displayName}</p>
               <div className="flex items-center gap-1">
                 <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                <span className="text-xs text-gray-600">{freelancerInfo.rating}</span>
+                <span className="text-xs text-muted-foreground">{freelancerInfo.rating}</span>
               </div>
             </div>
           </div>
@@ -421,47 +669,63 @@ export function FreelancerDashboard() {
               { tab: 'livraisons', icon: <Truck className="w-5 h-5 shrink-0" />, label: 'Livraisons' },
             ].map(item => (
               <Button key={item.tab} variant="ghost"
-                className={cn('w-full justify-start gap-3 rounded-lg', activeTab === item.tab ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+                className={cn('w-full justify-start gap-3 rounded-lg', activeTab === item.tab ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
                 onClick={() => setActiveTab(item.tab)}>
                 {item.icon}{item.label}
               </Button>
             ))}
-            <div className="h-px bg-gray-100 my-1" />
+            <div className="h-px bg-muted my-1" />
             {[
               { tab: 'wallet', icon: <WalletIcon className="w-5 h-5 shrink-0" />, label: 'Mon Wallet' },
               { tab: 'historique', icon: <History className="w-5 h-5 shrink-0" />, label: 'Historique' },
               { tab: 'profil', icon: <UserCircle className="w-5 h-5 shrink-0" />, label: 'Mon profil' },
               { tab: 'missions', icon: <ClipboardList className="w-5 h-5 shrink-0" />, label: 'Missions' },
               { tab: 'politiques', icon: <ScrollText className="w-5 h-5 shrink-0" />, label: 'Politiques' },
+              { tab: 'support', icon: <ShieldAlert className="w-5 h-5 shrink-0" />, label: 'Support' },
             ].map(item => (
               <Button key={item.tab} variant="ghost"
-                className={cn('w-full justify-start gap-3 rounded-lg', activeTab === item.tab ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+                className={cn('w-full justify-start gap-3 rounded-lg', activeTab === item.tab ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
                 onClick={() => setActiveTab(item.tab)}>
                 {item.icon}{item.label}
               </Button>
             ))}
-            <Button variant="ghost" className="w-full justify-start gap-3 rounded-lg text-gray-700 opacity-50 cursor-not-allowed" disabled>
+            <Button variant="ghost"
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'profil' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
+              onClick={() => setActiveTab('profil')}>
               <Settings className="w-5 h-5 shrink-0" />Paramètres
             </Button>
             <div className="flex-1" />
-            <div className="h-px bg-gray-100 my-1" />
+            <div className="h-px bg-muted my-1" />
             <Button variant="ghost" className="w-full justify-start gap-3 rounded-lg text-red-600 hover:bg-red-50" onClick={logout}>
               <LogOut className="w-5 h-5 shrink-0" />Déconnexion
             </Button>
           </nav>
         </aside>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 pb-24 md:pb-8">
           <div className="max-w-7xl mx-auto space-y-6">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18 }}
+              >
 
             {/* ── Tab: Accueil ── */}
             {activeTab === 'accueil' && (
               <div className="space-y-6">
                 <div className="mb-2">
                   <h2 className="text-2xl md:text-3xl font-bold">Bienvenue, <span className="text-orange-600">{freelancerInfo.displayName}</span></h2>
-                  <p className="text-sm text-gray-500 mt-1">Voici un aperçu de votre activité</p>
-                  <Button className="mt-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white" size="sm" onClick={() => setActiveTab('augmenter')}>
-                    <ArrowUpRight className="w-4 h-4 mr-2" />Augmenter votre profil
+                  <p className="text-sm text-muted-foreground mt-1">Voici un aperçu de votre activité</p>
+                  <Button
+                    className="mt-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+                    size="sm"
+                    onClick={() => user?.clientId ? router.push('/user') : setActiveTab('augmenter')}
+                  >
+                    <ArrowUpRight className="w-4 h-4 mr-2" />
+                    {user?.clientId ? 'Basculer vers User' : 'Augmenter votre profil'}
                   </Button>
                 </div>
 
@@ -485,29 +749,29 @@ export function FreelancerDashboard() {
                 </div>
 
                 {/* Wallet preview */}
-                <Card className="relative overflow-hidden border-2 border-orange-100 bg-gradient-to-br from-orange-50 via-white to-orange-50/30">
+                <Card className="relative overflow-hidden border-2 border-orange-100 bg-gradient-to-br from-orange-50 via-background to-orange-50/30">
                   <div className="absolute top-0 right-0 w-32 h-32 opacity-5"><GoogleWalletIcon className="w-full h-full" /></div>
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-base md:text-lg flex items-center gap-2"><GoogleWalletIcon className="w-6 h-6" />Mon Wallet</CardTitle>
-                      <Badge className="bg-orange-100 text-orange-700 border-orange-300 hover:bg-orange-100"><DollarSign className="w-3 h-3 mr-1" />Actif</Badge>
+                      <Badge className="bg-orange-100 text-orange-700 border-orange-300 hover:bg-primary/15"><DollarSign className="w-3 h-3 mr-1" />Actif</Badge>
                     </div>
                     <CardDescription className="text-xs md:text-sm">Vos gains et votre solde disponible</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex items-end gap-2">
-                      <span className="text-3xl md:text-4xl font-bold text-gray-900">{fmt(freelancerInfo.totalEarnings)}</span>
-                      <span className="text-sm text-gray-500 mb-1">FCFA</span>
+                      <span className="text-3xl md:text-4xl font-bold text-foreground">{fmt(freelancerInfo.totalEarnings)}</span>
+                      <span className="text-sm text-muted-foreground mb-1">FCFA</span>
                     </div>
                     <div className="flex items-center gap-1 mt-1 text-xs text-green-600"><TrendingUp className="w-3 h-3" /><span>+12% ce mois</span></div>
                     <div className="grid grid-cols-2 gap-3 mt-4">
-                      <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                        <p className="text-xs text-gray-500">Ce mois</p>
-                        <p className="text-lg font-bold text-gray-900">45 000 <span className="text-xs font-normal text-gray-500">FCFA</span></p>
+                      <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-border">
+                        <p className="text-xs text-muted-foreground">Ce mois</p>
+                        <p className="text-lg font-bold text-foreground">45 000 <span className="text-xs font-normal text-muted-foreground">FCFA</span></p>
                       </div>
-                      <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                        <p className="text-xs text-gray-500">Disponible</p>
-                        <p className="text-lg font-bold text-green-600">38 500 <span className="text-xs font-normal text-gray-500">FCFA</span></p>
+                      <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-border">
+                        <p className="text-xs text-muted-foreground">Disponible</p>
+                        <p className="text-lg font-bold text-green-600">38 500 <span className="text-xs font-normal text-muted-foreground">FCFA</span></p>
                       </div>
                     </div>
                     <Button className="mt-4 w-full bg-gradient-to-r from-orange-500 to-white text-orange-600 font-medium border border-orange-200 hover:from-orange-500 hover:to-orange-50" size="sm" onClick={() => setActiveTab('wallet')}>
@@ -546,16 +810,16 @@ export function FreelancerDashboard() {
                     {activeDeliveries.length === 0 ? (
                       <div className="text-center py-8">
                         <Truck className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">Aucune livraison en cours</p>
-                        <p className="text-xs text-gray-400 mt-1">Souscrivez à une annonce pour commencer</p>
+                        <p className="text-sm text-muted-foreground">Aucune livraison en cours</p>
+                        <p className="text-xs text-muted-foreground mt-1">Souscrivez à une annonce pour commencer</p>
                       </div>
                     ) : activeDeliveries.slice(0, 2).map(d => (
-                      <div key={d.id} className="p-3 bg-gray-50 rounded-lg border mb-2 hover:bg-gray-100 transition-colors">
+                      <div key={d.id} className="p-3 bg-muted rounded-lg border mb-2 hover:bg-muted transition-colors">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-semibold text-gray-900">{d.title}</span>
+                          <span className="text-sm font-semibold text-foreground">{d.title}</span>
                           <Badge variant="outline" className="bg-orange-100 text-orange-700 border-orange-300 text-xs">{d.status === 'ASSIGNED' ? 'Assignée' : 'Souscrit'}</Badge>
                         </div>
-                        <p className="text-xs text-gray-500">{d.pickupAddress?.city || 'N/A'} → {d.deliveryAddress?.city || 'N/A'}</p>
+                        <p className="text-xs text-muted-foreground">{d.pickupAddress?.city || 'N/A'} → {d.deliveryAddress?.city || 'N/A'}</p>
                       </div>
                     ))}
                   </CardContent>
@@ -566,56 +830,143 @@ export function FreelancerDashboard() {
             {/* ── Tab: Annonces ── */}
             {activeTab === 'annonces' && (
               <>
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {([
+                    { id: 'ALL' as const, label: 'Toutes' },
+                    { id: 'GO' as const, label: 'Go (prix fixe)' },
+                    { id: 'FREELANCER' as const, label: 'Freelancer (devis)' },
+                  ]).map((f) => (
+                    <Button
+                      key={f.id}
+                      size="sm"
+                      variant={platformFilter === f.id ? 'default' : 'outline'}
+                      className={platformFilter === f.id ? 'bg-orange-500 hover:bg-orange-600 text-white' : ''}
+                      onClick={() => setPlatformFilter(f.id)}
+                    >
+                      {f.label}
+                    </Button>
+                  ))}
+                </div>
                 <div className="grid lg:grid-cols-2 gap-4">
                   {availableLoading ? (
                     <div className="col-span-2 flex items-center justify-center py-16"><div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" /></div>
-                  ) : availableDeliveries.length === 0 ? (
+                  ) : availableDeliveries.filter(d => platformFilter === 'ALL' || d.platform === platformFilter || (!d.platform && platformFilter === 'GO')).length === 0 ? (
                     <div className="col-span-2 text-center py-16">
                       <Megaphone className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucune annonce disponible</h3>
-                      <p className="text-sm text-gray-500">Revenez plus tard pour voir les nouvelles annonces</p>
+                      <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucune annonce disponible</h3>
+                      <p className="text-sm text-muted-foreground">Revenez plus tard pour voir les nouvelles annonces</p>
                     </div>
-                  ) : availableDeliveries.map(delivery => (
-                    <Card key={delivery.id} className="bg-white border border-gray-200 shadow-md hover:shadow-lg transition-shadow rounded-xl">
+                  ) : availableDeliveries.filter(d => platformFilter === 'ALL' || d.platform === platformFilter || (!d.platform && platformFilter === 'GO')).map(delivery => {
+                    const isQuote = delivery.pricingMode === 'QUOTE' || delivery.platform === 'FREELANCER'
+                    return (
+                    <Card key={delivery.id} className="bg-card border border-border shadow-md hover:shadow-lg transition-shadow rounded-xl">
                       <CardHeader className="pb-3">
-                        <div className="flex items-start justify-between">
-                          <div className="space-y-1">
-                            <CardTitle className="text-base">{delivery.title}</CardTitle>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <CardTitle className="text-base">{delivery.title}</CardTitle>
+                              <Badge className={isQuote ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-amber-100 text-amber-800 border-amber-200'}>
+                                {isQuote ? 'Freelancer · Devis' : 'Go · Prix fixe'}
+                              </Badge>
+                            </div>
                             <p className="text-[10px] text-orange-600 font-medium italic">{delivery.pickupAddress?.city || 'N/A'} → {delivery.deliveryAddress?.city || 'N/A'}</p>
                           </div>
-                          {delivery.amount && (
-                            <div className="flex items-center gap-1 bg-green-50 px-2 py-1 rounded">
+                          {!isQuote && delivery.amount != null && (
+                            <div className="flex items-center gap-1 bg-green-50 px-2 py-1 rounded shrink-0">
                               <DollarSign className="w-3 h-3 text-green-600" />
                               <span className="text-sm font-semibold text-green-700">{fmt(delivery.amount)} FCFA</span>
+                            </div>
+                          )}
+                          {isQuote && (
+                            <div className="bg-primary/10 px-2 py-1 rounded text-xs font-semibold text-orange-700 shrink-0">
+                              Combien ?
                             </div>
                           )}
                         </div>
                       </CardHeader>
                       <CardContent className="space-y-3">
-                        {delivery.description && <p className="text-sm text-gray-500 line-clamp-2">{delivery.description}</p>}
+                        {delivery.description && <p className="text-sm text-muted-foreground line-clamp-2">{delivery.description}</p>}
                         <div className="flex items-start gap-2">
                           <MapPin className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
                           <div className="space-y-1 flex-1">
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Retrait:</span> {delivery.pickupAddress?.street || delivery.pickupAddress?.city || 'N/A'}</p></div>
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Livraison:</span> {delivery.deliveryAddress?.street || delivery.deliveryAddress?.city || 'N/A'}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Retrait:</span> {delivery.pickupAddress?.street || delivery.pickupAddress?.city || 'N/A'}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Livraison:</span> {delivery.deliveryAddress?.street || delivery.deliveryAddress?.city || 'N/A'}</p></div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between text-sm text-gray-600 pt-2 border-t">
+                        <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t">
                           {delivery.distance && <div className="flex items-center gap-2"><Navigation className="w-4 h-4" /><span>{delivery.distance.toFixed(1)} km</span></div>}
-                          {delivery.amount && <div className="flex items-center gap-1"><DollarSign className="w-4 h-4 text-green-600" /><span className="font-semibold text-green-600">{fmt(delivery.amount)} FCFA</span></div>}
+                          {!isQuote && delivery.amount != null && <div className="flex items-center gap-1"><DollarSign className="w-4 h-4 text-green-600" /><span className="font-semibold text-green-600">{fmt(delivery.amount)} FCFA</span></div>}
+                          {isQuote && <span className="text-xs text-orange-600 font-medium">Proposez votre tarif</span>}
                         </div>
                         <div className="flex gap-2 pt-2">
-                          <Button size="sm" variant="outline" className="flex-1 border-orange-500 text-orange-600 hover:bg-orange-50" onClick={() => { setSelectedDelivery(delivery); setDetailsOpen(true) }}>Voir les détails</Button>
+                          <Button size="sm" variant="outline" className="flex-1 border-orange-500 text-orange-600 hover:bg-primary/10" onClick={() => { setSelectedDelivery(delivery); setDetailsOpen(true) }}>Voir les détails</Button>
                           <Button size="sm" disabled={pendingSubscriptions.has(delivery.id) || subscribedIds.has(delivery.id)}
                             className={cn('flex-1 text-white font-medium', (pendingSubscriptions.has(delivery.id) || subscribedIds.has(delivery.id)) ? 'bg-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600')}
-                            onClick={() => handleAcceptDelivery(delivery.id)}>
-                            {(pendingSubscriptions.has(delivery.id) || subscribedIds.has(delivery.id)) ? 'En attente' : "Souscrire à l'annonce"}
+                            onClick={() => openInterestOrOffer(delivery)}>
+                            {(pendingSubscriptions.has(delivery.id) || subscribedIds.has(delivery.id))
+                              ? 'En attente'
+                              : isQuote
+                                ? 'Proposer un prix'
+                                : 'Je suis partant'}
                           </Button>
                         </div>
                       </CardContent>
                     </Card>
-                  ))}
+                    )
+                  })}
                 </div>
+
+                <Dialog open={offerDialogOpen} onOpenChange={(o) => { setOfferDialogOpen(o); if (!o) setOfferTarget(null) }}>
+                  <DialogContent className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Proposer un prix</DialogTitle>
+                      <DialogDescription>
+                        {offerTarget?.title || 'Annonce Freelancer'} — le client comparera votre offre aux autres.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                      <div>
+                        <Label htmlFor="offer-amount">Votre tarif (FCFA)</Label>
+                        <Input
+                          id="offer-amount"
+                          type="number"
+                          min={1}
+                          placeholder="Ex: 2500"
+                          value={offerAmount}
+                          onChange={(e) => setOfferAmount(e.target.value)}
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="offer-message">Message (optionnel)</Label>
+                        <Input
+                          id="offer-message"
+                          placeholder="Ex: Je peux passer dans 30 min"
+                          value={offerMessage}
+                          onChange={(e) => setOfferMessage(e.target.value)}
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setOfferDialogOpen(false)}>Annuler</Button>
+                      <Button
+                        className="bg-orange-500 hover:bg-orange-600 text-white"
+                        disabled={!offerTarget || !offerAmount || pendingSubscriptions.has(offerTarget?.id || '')}
+                        onClick={() => {
+                          const amount = parseInt(offerAmount, 10)
+                          if (!offerTarget || !amount || amount <= 0) {
+                            toast({ title: 'Montant invalide', description: 'Indiquez un tarif positif.', variant: 'destructive' })
+                            return
+                          }
+                          handleAcceptDelivery(offerTarget.id, amount, offerMessage)
+                        }}
+                      >
+                        Envoyer mon offre
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 <Dialog open={detailsOpen} onOpenChange={o => { setDetailsOpen(o); if (!o) setSelectedDelivery(null) }}>
                   <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -630,31 +981,31 @@ export function FreelancerDashboard() {
                     </DialogHeader>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
                       <div className="space-y-4">
-                        <div className="bg-gray-50 p-4 rounded-xl space-y-4">
-                          <div className="flex items-start gap-3"><div className="w-2 h-2 bg-green-500 rounded-full mt-2" /><div><p className="text-xs text-gray-500 uppercase font-bold">Lieu de Retrait</p><p className="text-sm text-gray-700">{[selectedDelivery?.pickupAddress?.street, selectedDelivery?.pickupAddress?.district, selectedDelivery?.pickupAddress?.city].filter(Boolean).join(', ')}</p></div></div>
-                          <div className="flex items-start gap-3"><div className="w-2 h-2 bg-red-500 rounded-full mt-2" /><div><p className="text-xs text-gray-500 uppercase font-bold">Lieu de Livraison</p><p className="text-sm text-gray-700">{[selectedDelivery?.deliveryAddress?.street, selectedDelivery?.deliveryAddress?.district, selectedDelivery?.deliveryAddress?.city].filter(Boolean).join(', ')}</p></div></div>
+                        <div className="bg-muted p-4 rounded-xl space-y-4">
+                          <div className="flex items-start gap-3"><div className="w-2 h-2 bg-green-500 rounded-full mt-2" /><div><p className="text-xs text-muted-foreground uppercase font-bold">Lieu de Retrait</p><p className="text-sm text-foreground/90">{[selectedDelivery?.pickupAddress?.street, selectedDelivery?.pickupAddress?.district, selectedDelivery?.pickupAddress?.city].filter(Boolean).join(', ')}</p></div></div>
+                          <div className="flex items-start gap-3"><div className="w-2 h-2 bg-red-500 rounded-full mt-2" /><div><p className="text-xs text-muted-foreground uppercase font-bold">Lieu de Livraison</p><p className="text-sm text-foreground/90">{[selectedDelivery?.deliveryAddress?.street, selectedDelivery?.deliveryAddress?.district, selectedDelivery?.deliveryAddress?.city].filter(Boolean).join(', ')}</p></div></div>
                         </div>
-                        <div className="rounded-xl overflow-hidden border border-gray-200 shadow-sm h-64 relative z-0">
+                        <div className="rounded-xl overflow-hidden border border-border shadow-sm h-64 relative z-0">
                           {selectedDelivery?.pickupAddress?.latitude && selectedDelivery?.deliveryAddress?.latitude && (
                             <MapLeaflet center={[(selectedDelivery.pickupAddress.latitude + selectedDelivery.deliveryAddress.latitude) / 2, (selectedDelivery.pickupAddress.longitude + selectedDelivery.deliveryAddress.longitude) / 2]} zoom={12}
                               markers={[{ position: [selectedDelivery.pickupAddress.latitude, selectedDelivery.pickupAddress.longitude], label: 'Retrait', color: '#f97316' }, { position: [selectedDelivery.deliveryAddress.latitude, selectedDelivery.deliveryAddress.longitude], label: 'Livraison', color: '#10b981' }]}
                               route={activeRoute} />
                           )}
                         </div>
-                        <div className="flex justify-between items-center p-4 bg-orange-50 rounded-xl">
+                        <div className="flex justify-between items-center p-4 bg-primary/10 rounded-xl">
                           {selectedDelivery?.distance && <div className="flex items-center gap-2"><Navigation className="w-5 h-5 text-orange-600" /><span className="font-bold">{selectedDelivery.distance.toFixed(1)} km</span></div>}
                           {selectedDelivery?.duration && <div className="flex items-center gap-2"><Clock className="w-5 h-5 text-orange-600" /><span className="font-bold">{Math.round(selectedDelivery.duration)} min</span></div>}
                           {selectedDelivery?.amount && <div className="text-lg font-black text-orange-600">{fmt(selectedDelivery.amount)} FCFA</div>}
                         </div>
                       </div>
                       <div className="space-y-4">
-                        {selectedDelivery?.description && <div><h4 className="text-sm font-bold uppercase tracking-wider mb-2">Description</h4><p className="text-sm text-gray-600">{selectedDelivery.description}</p></div>}
+                        {selectedDelivery?.description && <div><h4 className="text-sm font-bold uppercase tracking-wider mb-2">Description</h4><p className="text-sm text-muted-foreground">{selectedDelivery.description}</p></div>}
                         {selectedDelivery?.packet && (
                           <div>
                             <h4 className="text-sm font-bold uppercase tracking-wider mb-3 border-b pb-1">Détails du Colis</h4>
                             <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm">
-                              {selectedDelivery.packet.designation && <div><p className="text-xs text-gray-500">Désignation</p><p className="font-medium">{selectedDelivery.packet.designation}</p></div>}
-                              {selectedDelivery.packet.weight && <div><p className="text-xs text-gray-500">Poids</p><p className="font-medium">{selectedDelivery.packet.weight} kg</p></div>}
+                              {selectedDelivery.packet.designation && <div><p className="text-xs text-muted-foreground">Désignation</p><p className="font-medium">{selectedDelivery.packet.designation}</p></div>}
+                              {selectedDelivery.packet.weight && <div><p className="text-xs text-muted-foreground">Poids</p><p className="font-medium">{selectedDelivery.packet.weight} kg</p></div>}
                             </div>
                           </div>
                         )}
@@ -664,14 +1015,52 @@ export function FreelancerDashboard() {
                             {(selectedDelivery?.recipientFirstName || selectedDelivery?.recipientLastName) && (
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">{selectedDelivery?.recipientFirstName?.charAt(0) || '?'}</div>
-                                <p className="font-bold text-gray-900">{selectedDelivery?.recipientFirstName} {selectedDelivery?.recipientLastName}</p>
+                                <p className="font-bold text-foreground">{selectedDelivery?.recipientFirstName} {selectedDelivery?.recipientLastName}</p>
                               </div>
                             )}
-                            {selectedDelivery?.recipientPhone && <div className="flex items-center gap-2 text-sm text-gray-600"><Phone className="w-4 h-4" /><span>{selectedDelivery.recipientPhone}</span></div>}
+                            {selectedDelivery?.recipientPhone && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Phone className="w-4 h-4" /><span>{selectedDelivery.recipientPhone}</span></div>}
                           </div>
                         </div>
                       </div>
                     </div>
+
+                    <DialogFooter className="gap-2 border-t pt-4">
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => {
+                          setDetailsOpen(false)
+                          setActiveTab('support')
+                          if (typeof window !== 'undefined') {
+                            const url = new URL(window.location.href)
+                            url.searchParams.set('tab', 'support')
+                            url.searchParams.set('action', 'incident')
+                            url.searchParams.set('missionId', selectedDelivery?.id || '')
+                            url.searchParams.set('platform', selectedDelivery?.platform || 'FREELANCER')
+                            router.replace(url.pathname + '?' + url.searchParams.toString())
+                          }
+                        }}
+                      >
+                        <AlertTriangle className="w-4 h-4 mr-2" /> Signaler un incident
+                      </Button>
+                      <Button
+                        className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+                        onClick={() => {
+                          setDetailsOpen(false)
+                          setActiveTab('support')
+                          if (typeof window !== 'undefined') {
+                            const url = new URL(window.location.href)
+                            url.searchParams.set('tab', 'support')
+                            url.searchParams.set('action', 'dispute')
+                            url.searchParams.set('missionId', selectedDelivery?.id || '')
+                            url.searchParams.set('respondentId', user?.tenantId || '')
+                            router.replace(url.pathname + '?' + url.searchParams.toString())
+                          }
+                        }}
+                      >
+                        <ShieldAlert className="w-4 h-4 mr-2" /> Ouvrir un litige
+                      </Button>
+                    </DialogFooter>
                   </DialogContent>
                 </Dialog>
               </>
@@ -684,17 +1073,17 @@ export function FreelancerDashboard() {
               ) : activeDeliveries.length === 0 ? (
                 <div className="text-center py-16">
                   <Truck className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucune livraison</h3>
-                  <p className="text-sm text-gray-500">Souscrivez à une annonce pour voir vos livraisons ici</p>
+                  <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucune livraison</h3>
+                  <p className="text-sm text-muted-foreground">Souscrivez à une annonce pour voir vos livraisons ici</p>
                   <Button className="mt-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white" onClick={() => setActiveTab('annonces')}>Voir les annonces</Button>
                 </div>
               ) : (
                 <div className="grid gap-4">
                   {activeDeliveries.map(delivery => (
-                    <Card key={delivery.id} className="bg-white border border-gray-200 shadow-md hover:shadow-lg transition-shadow rounded-xl">
+                    <Card key={delivery.id} className="bg-card border border-border shadow-md hover:shadow-lg transition-shadow rounded-xl">
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between">
-                          <div><CardTitle className="text-base">{delivery.title}</CardTitle><p className="text-[10px] text-gray-400 italic">{delivery.pickupAddress?.city || 'N/A'} → {delivery.deliveryAddress?.city || 'N/A'}</p></div>
+                          <div><CardTitle className="text-base">{delivery.title}</CardTitle><p className="text-[10px] text-muted-foreground italic">{delivery.pickupAddress?.city || 'N/A'} → {delivery.deliveryAddress?.city || 'N/A'}</p></div>
                           <Badge variant="outline" className={cn(delivery.status === 'ASSIGNED' ? 'bg-green-100 text-green-700 border-green-300' : 'bg-orange-100 text-orange-700 border-orange-300')}>
                             {delivery.status === 'ASSIGNED' ? <><CheckCircle2 className="w-3 h-3 mr-1" />Assignée</> : <><Package className="w-3 h-3 mr-1" />Souscrit</>}
                           </Badge>
@@ -704,11 +1093,11 @@ export function FreelancerDashboard() {
                         <div className="flex items-start gap-2">
                           <MapPin className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
                           <div className="space-y-1 flex-1">
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Retrait:</span> {delivery.pickupAddress?.street || delivery.pickupAddress?.city || 'N/A'}</p></div>
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Livraison:</span> {delivery.deliveryAddress?.street || delivery.deliveryAddress?.city || 'N/A'}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Retrait:</span> {delivery.pickupAddress?.street || delivery.pickupAddress?.city || 'N/A'}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Livraison:</span> {delivery.deliveryAddress?.street || delivery.deliveryAddress?.city || 'N/A'}</p></div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between text-sm text-gray-600 pt-2 border-t">
+                        <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t">
                           {delivery.distance && <div className="flex items-center gap-2"><Navigation className="w-4 h-4" /><span>{delivery.distance.toFixed(1)} km</span></div>}
                           {delivery.amount && <div className="flex items-center gap-2"><DollarSign className="w-4 h-4 text-green-600" /><span className="font-semibold text-green-600">{fmt(delivery.amount)} FCFA</span></div>}
                         </div>
@@ -738,9 +1127,8 @@ export function FreelancerDashboard() {
                       <span className="text-sm text-orange-100 mb-2">FCFA</span>
                     </div>
                     <div className="flex items-center gap-4 mt-4">
-                      <div className="flex-1"><p className="text-xs text-orange-100">Ce mois</p><p className="text-lg font-bold">{walletShowBalance ? walletData.thisMonth.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
+                      <div className="flex-1"><p className="text-xs text-orange-100">Gains cumulés</p><p className="text-lg font-bold">{walletShowBalance ? walletData.totalEarnings.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
                       <div className="flex-1"><p className="text-xs text-orange-100">En attente</p><p className="text-lg font-bold">{walletShowBalance ? walletData.pending.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
-                      <div className="flex items-center gap-1 text-xs text-green-200"><TrendingUp className="w-3 h-3" /><span>+{walletShowBalance ? '12' : '•'}% vs mois dernier</span></div>
                     </div>
                   </CardContent>
                 </Card>
@@ -749,15 +1137,15 @@ export function FreelancerDashboard() {
                   <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-gradient-to-br from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white border-0" onClick={() => { setRetraitMethod('momo'); setShowRetraitDialog(true) }}>
                     <Download className="w-6 h-6" /><span className="text-sm font-semibold">Retirer</span><span className="text-[10px] text-orange-100">Mobile Money</span>
                   </Button>
-                  <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-white border-2 border-orange-200 text-orange-600 hover:bg-orange-50" onClick={() => { setRetraitMethod('bank'); setShowRetraitDialog(true) }}>
+                  <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-card border-2 border-orange-200 text-orange-600 hover:bg-primary/10" onClick={() => { setRetraitMethod('bank'); setShowRetraitDialog(true) }}>
                     <Building2 className="w-6 h-6" /><span className="text-sm font-semibold">Retirer</span><span className="text-[10px]">Vers compte bancaire</span>
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  {[{ label: 'Total gains', value: walletData.totalEarnings, sub: `+${Math.round((walletData.thisMonth - walletData.lastMonth) / walletData.lastMonth * 100)}%`, color: 'text-green-600' }, { label: 'Mois dernier', value: walletData.lastMonth, sub: 'Déc 2024', color: 'text-muted-foreground' }, { label: 'En attente', value: walletData.pending, sub: 'FCFA', color: 'text-amber-600' }].map(s => (
+                  {[{ label: 'Total gains', value: walletData.totalEarnings, sub: 'FCFA', color: 'text-green-600' }, { label: 'Réservé', value: walletData.pending, sub: 'FCFA', color: 'text-muted-foreground' }, { label: 'En attente', value: walletData.pending, sub: 'FCFA', color: 'text-amber-600' }].map(s => (
                     <Card key={s.label} className="flex flex-col">
-                      <CardHeader className="pb-2 px-3 py-3"><CardDescription className="text-[10px] text-gray-500">{s.label}</CardDescription><CardTitle className={cn('text-lg', s.color)}>{s.value.toLocaleString()}</CardTitle></CardHeader>
+                      <CardHeader className="pb-2 px-3 py-3"><CardDescription className="text-[10px] text-muted-foreground">{s.label}</CardDescription><CardTitle className={cn('text-lg', s.color)}>{s.value.toLocaleString()}</CardTitle></CardHeader>
                       <CardContent className="px-3 pb-3 mt-auto"><div className={cn('flex items-center text-[10px]', s.color)}><Clock className="w-3 h-3 mr-1" />{s.sub}</div></CardContent>
                     </Card>
                   ))}
@@ -765,22 +1153,40 @@ export function FreelancerDashboard() {
 
                 <Card>
                   <CardHeader>
+                    <CardTitle className="text-lg">Évolution des gains</CardTitle>
+                    <CardDescription>Aperçu mensuel (solde live via billing wallet)</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <EarningsChart data={[
+                      { month: 'Sep', earnings: 28000, lastYear: 22000 },
+                      { month: 'Oct', earnings: 32000, lastYear: 25000 },
+                      { month: 'Nov', earnings: 40200, lastYear: 30000 },
+                      { month: 'Déc', earnings: 45000, lastYear: 36000 },
+                      { month: 'Jan', earnings: walletData.thisMonth, lastYear: walletData.lastMonth },
+                    ]} />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
                     <CardTitle className="text-lg flex items-center gap-2"><Clock className="w-5 h-5 text-orange-500" />Transactions</CardTitle>
                     <div className="flex gap-2 mt-2">
                       {[{ key: 'all' as const, label: 'Toutes' }, { key: 'credit' as const, label: 'Gains' }, { key: 'debit' as const, label: 'Retraits' }].map(f => (
-                        <button key={f.key} onClick={() => setWalletActiveFilter(f.key)} className={cn('px-3 py-1.5 rounded-full text-xs font-medium transition-colors', walletActiveFilter === f.key ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}>{f.label}</button>
+                        <button key={f.key} onClick={() => setWalletActiveFilter(f.key)} className={cn('px-3 py-1.5 rounded-full text-xs font-medium transition-colors', walletActiveFilter === f.key ? 'bg-orange-500 text-white' : 'bg-muted text-muted-foreground hover:bg-muted')}>{f.label}</button>
                       ))}
                     </div>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                      {walletFilteredTxns.map(txn => (
-                        <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                      {walletFilteredTxns.length === 0 ? (
+                        <p className="text-sm text-muted-foreground text-center py-8">Aucune transaction</p>
+                      ) : walletFilteredTxns.map(txn => (
+                        <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted transition-colors">
                           <div className="flex items-center gap-3">
                             <div className={cn('w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0', txn.type === 'credit' ? 'bg-green-100' : 'bg-red-100')}>
                               {txn.type === 'credit' ? <ArrowDownLeft className="w-5 h-5 text-green-600" /> : <ArrowUpRight className="w-5 h-5 text-red-500" />}
                             </div>
-                            <div className="min-w-0"><p className="text-sm font-medium text-gray-900 truncate">{txn.label}</p><p className="text-xs text-gray-500">{txn.date}</p></div>
+                            <div className="min-w-0"><p className="text-sm font-medium text-foreground truncate">{txn.label}</p><p className="text-xs text-muted-foreground">{txn.date}</p></div>
                           </div>
                           <div className="text-right flex-shrink-0 ml-3">
                             <p className={cn('text-sm font-bold', txn.type === 'credit' ? 'text-green-600' : 'text-red-500')}>{txn.type === 'credit' ? '+' : '-'}{txn.amount.toLocaleString()} FCFA</p>
@@ -796,10 +1202,10 @@ export function FreelancerDashboard() {
                   </CardContent>
                 </Card>
 
-                <Card className="border-orange-100 bg-orange-50/50">
+                <Card className="border-orange-100 bg-primary/10/50">
                   <CardContent className="p-4 flex items-start gap-3">
                     <Shield className="w-5 h-5 text-orange-500 mt-0.5 flex-shrink-0" />
-                    <div><p className="text-sm font-semibold text-gray-900">Sécurité de votre Wallet</p><p className="text-xs text-gray-600 mt-1">Vos fonds sont protégés. Les retraits sont traités sous 24h ouvrables. Montant minimum : 500 FCFA.</p></div>
+                    <div><p className="text-sm font-semibold text-foreground">Sécurité de votre Wallet</p><p className="text-xs text-muted-foreground mt-1">Vos fonds sont protégés. Les retraits sont traités sous 24h ouvrables. Montant minimum : 500 FCFA.</p></div>
                   </CardContent>
                 </Card>
               </div>
@@ -812,15 +1218,15 @@ export function FreelancerDashboard() {
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row gap-4">
                       <div className="flex-1">
-                        <Label htmlFor="hist-search" className="text-sm font-semibold text-gray-800 mb-2">Rechercher une livraison</Label>
+                        <Label htmlFor="hist-search" className="text-sm font-semibold text-foreground mb-2">Rechercher une livraison</Label>
                         <div className="relative">
-                          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                           <Input id="hist-search" placeholder="Numéro, client ou adresse..." value={histSearchTerm} onChange={e => setHistSearchTerm(e.target.value)} className="pl-10" />
                         </div>
                       </div>
                       <div className="md:w-64">
-                        <Label className="text-sm font-semibold text-gray-800 mb-2">Période</Label>
-                        <select value={histFilterPeriod} onChange={e => setHistFilterPeriod(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <Label className="text-sm font-semibold text-foreground mb-2">Période</Label>
+                        <select value={histFilterPeriod} onChange={e => setHistFilterPeriod(e.target.value)} className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
                           <option value="all">Toutes les livraisons</option>
                           <option value="month">30 derniers jours</option>
                           <option value="week">7 derniers jours</option>
@@ -834,14 +1240,14 @@ export function FreelancerDashboard() {
                 {filteredHistorique.length === 0 ? (
                   <div className="text-center py-12">
                     <Package className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Aucune livraison trouvée</h3>
-                    <p className="text-gray-500">Essayez de modifier vos critères de recherche ou de filtre</p>
+                    <h3 className="text-lg font-semibold text-foreground mb-2">Aucune livraison trouvée</h3>
+                    <p className="text-muted-foreground">Essayez de modifier vos critères de recherche ou de filtre</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-xl font-bold text-gray-900">Liste des livraisons</h2>
-                      <p className="text-sm text-gray-500">{filteredHistorique.length} livraison{filteredHistorique.length > 1 ? 's' : ''} trouvée{filteredHistorique.length > 1 ? 's' : ''}</p>
+                      <h2 className="text-xl font-bold text-foreground">Liste des livraisons</h2>
+                      <p className="text-sm text-muted-foreground">{filteredHistorique.length} livraison{filteredHistorique.length > 1 ? 's' : ''} trouvée{filteredHistorique.length > 1 ? 's' : ''}</p>
                     </div>
                     {filteredHistorique.map(d => (
                       <Card key={d.id} className="hover:shadow-lg transition-shadow">
@@ -849,27 +1255,27 @@ export function FreelancerDashboard() {
                           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                             <div className="flex-1 space-y-3">
                               <div className="flex items-center gap-3 mb-2">
-                                <h3 className="font-bold text-lg text-gray-900">{d.id}</h3>
+                                <h3 className="font-bold text-lg text-foreground">{d.id}</h3>
                                 <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300"><CheckCircle2 className="w-3 h-3 mr-1" />Livré</Badge>
                                 <Badge variant="outline" className="bg-orange-100 text-orange-700 border-orange-300">{d.packageType}</Badge>
                               </div>
-                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-sm text-gray-600">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-2"><Phone className="w-3 h-3" /><span className="font-medium">Client:</span> {d.customerName}</div>
                                 <div className="flex items-center gap-2"><CalendarIcon className="w-3 h-3" /><span>{d.completedDate}</span></div>
                                 <div className="flex items-center gap-2"><Clock className="w-3 h-3" /><span>{d.completedAt}</span></div>
                               </div>
                               <div className="space-y-2">
-                                <div className="flex items-start gap-2 text-sm"><div className="w-2 h-2 bg-green-500 rounded-full mt-1.5 flex-shrink-0" /><p className="text-gray-700"><span className="font-medium">Retrait:</span> {d.pickupAddress}</p></div>
-                                <div className="flex items-start gap-2 text-sm"><div className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" /><p className="text-gray-700"><span className="font-medium">Livraison:</span> {d.deliveryAddress}</p></div>
+                                <div className="flex items-start gap-2 text-sm"><div className="w-2 h-2 bg-green-500 rounded-full mt-1.5 flex-shrink-0" /><p className="text-foreground/90"><span className="font-medium">Retrait:</span> {d.pickupAddress}</p></div>
+                                <div className="flex items-start gap-2 text-sm"><div className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" /><p className="text-foreground/90"><span className="font-medium">Livraison:</span> {d.deliveryAddress}</p></div>
                               </div>
                               <div className="flex flex-wrap gap-4 text-sm">
-                                <div className="flex items-center gap-1 text-gray-600"><MapPin className="w-3 h-3" />{d.distance} km</div>
+                                <div className="flex items-center gap-1 text-muted-foreground"><MapPin className="w-3 h-3" />{d.distance} km</div>
                                 <div className="flex items-center gap-1 text-green-600 font-semibold"><CreditCard className="w-3 h-3" />{d.earnings.toLocaleString()} FCFA</div>
-                                {d.tip > 0 && <div className="flex items-center gap-1 text-purple-600 font-semibold"><TrendingUp className="w-3 h-3" />+{d.tip.toLocaleString()} FCFA (pourboire)</div>}
+                                {d.tip > 0 && <div className="flex items-center gap-1 text-orange-600 font-semibold"><TrendingUp className="w-3 h-3" />+{d.tip.toLocaleString()} FCFA (pourboire)</div>}
                               </div>
                             </div>
                             <div className="flex items-center gap-2 bg-yellow-50 px-4 py-3 rounded-lg">
-                              <span className="text-sm font-semibold text-gray-700">Note:</span>
+                              <span className="text-sm font-semibold text-foreground/90">Note:</span>
                               <div className="flex items-center gap-1">
                                 {[...Array(5)].map((_, i) => <Star key={i} className={cn('w-5 h-5', i < d.rating ? 'text-yellow-500 fill-current' : 'text-gray-300')} />)}
                               </div>
@@ -890,7 +1296,7 @@ export function FreelancerDashboard() {
                 {!profilShowContent ? (
                   <div className="flex flex-col items-center justify-center py-20 animate-pulse">
                     <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
-                    <p className="text-gray-500 font-medium">Chargement de votre profil...</p>
+                    <p className="text-muted-foreground font-medium">Chargement de votre profil...</p>
                   </div>
                 ) : (
                   <>
@@ -917,16 +1323,16 @@ export function FreelancerDashboard() {
                       <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {[
-                            { id: 'p-lastName', label: 'Nom', key: 'lastName' as const, icon: <User className="w-5 h-5 text-gray-400" />, type: 'text' },
-                            { id: 'p-firstName', label: 'Prénom', key: 'firstName' as const, icon: <User className="w-5 h-5 text-gray-400" />, type: 'text' },
-                            { id: 'p-email', label: 'Email', key: 'email' as const, icon: <Mail className="w-5 h-5 text-gray-400" />, type: 'email' },
-                            { id: 'p-phone', label: 'Téléphone', key: 'phone' as const, icon: <Phone className="w-5 h-5 text-gray-400" />, type: 'tel' },
+                            { id: 'p-lastName', label: 'Nom', key: 'lastName' as const, icon: <User className="w-5 h-5 text-muted-foreground" />, type: 'text' },
+                            { id: 'p-firstName', label: 'Prénom', key: 'firstName' as const, icon: <User className="w-5 h-5 text-muted-foreground" />, type: 'text' },
+                            { id: 'p-email', label: 'Email', key: 'email' as const, icon: <Mail className="w-5 h-5 text-muted-foreground" />, type: 'email' },
+                            { id: 'p-phone', label: 'Téléphone', key: 'phone' as const, icon: <Phone className="w-5 h-5 text-muted-foreground" />, type: 'tel' },
                           ].map(f => (
                             <div key={f.id}>
                               <Label htmlFor={f.id}>{f.label} {profilIsEditing && <span className="text-red-500">*</span>}</Label>
                               {profilIsEditing
                                 ? <Input id={f.id} type={f.type} value={editedData[f.key]} onChange={e => setEditedData({ ...editedData, [f.key]: e.target.value })} className="mt-1" />
-                                : <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg mt-1">{f.icon}<span className="font-medium">{(user as any)?.[f.key] || 'Non renseigné'}</span></div>}
+                                : <div className="flex items-center gap-2 p-3 bg-muted rounded-lg mt-1">{f.icon}<span className="font-medium">{(user as any)?.[f.key] || 'Non renseigné'}</span></div>}
                             </div>
                           ))}
                           <div>
@@ -939,10 +1345,10 @@ export function FreelancerDashboard() {
                                 </button>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg mt-1 relative pr-10 min-h-[52px]">
-                                <Lock className="w-5 h-5 text-gray-400 shrink-0" />
+                              <div className="flex items-center gap-2 p-3 bg-muted rounded-lg mt-1 relative pr-10 min-h-[52px]">
+                                <Lock className="w-5 h-5 text-muted-foreground shrink-0" />
                                 <span className="font-medium">{profilShowPassword ? (user as any)?.password || '••••••••' : '••••••••'}</span>
-                                <button type="button" onClick={() => setProfilShowPassword(!profilShowPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-orange-500">
+                                <button type="button" onClick={() => setProfilShowPassword(!profilShowPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-orange-500">
                                   {profilShowPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                                 </button>
                               </div>
@@ -963,7 +1369,7 @@ export function FreelancerDashboard() {
                     <Card>
                       <CardHeader><CardTitle className="flex items-center gap-2"><Settings className="w-5 h-5 text-orange-600" />Actions du compte</CardTitle></CardHeader>
                       <CardContent className="space-y-4">
-                        <Button onClick={() => setProfilIsEditing(true)} variant="outline" className="w-full justify-start h-12 border-2 border-orange-200 hover:bg-orange-50 text-orange-700"><Edit className="w-5 h-5 mr-3" />Modifier mon compte</Button>
+                        <Button onClick={() => setProfilIsEditing(true)} variant="outline" className="w-full justify-start h-12 border-2 border-orange-200 hover:bg-primary/10 text-orange-700"><Edit className="w-5 h-5 mr-3" />Modifier mon compte</Button>
                         <Button onClick={logout} variant="outline" className="w-full justify-start h-12 border-2 border-blue-200 hover:bg-blue-50 text-blue-700"><LogOut className="w-5 h-5 mr-3" />Déconnexion</Button>
                         <Button onClick={() => setProfilShowDeleteDialog(true)} variant="outline" className="w-full justify-start h-12 border-2 border-red-200 hover:bg-red-50 text-red-600"><Trash2 className="w-5 h-5 mr-3" />Supprimer le compte</Button>
                       </CardContent>
@@ -979,7 +1385,7 @@ export function FreelancerDashboard() {
                             </div>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-gray-600 mb-6">Êtes-vous sûr ? Toutes vos données seront définitivement perdues.</p>
+                            <p className="text-muted-foreground mb-6">Êtes-vous sûr ? Toutes vos données seront définitivement perdues.</p>
                             <div className="flex gap-3">
                               <Button onClick={() => setProfilShowDeleteDialog(false)} variant="outline" className="flex-1">Non</Button>
                               <Button onClick={handleProfilDelete} disabled={profilIsLoading} className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 text-white">
@@ -1002,7 +1408,7 @@ export function FreelancerDashboard() {
                   <h2 className="text-2xl md:text-3xl font-bold">
                     {user?.clientId && user?.deliveryPersonId ? 'Basculer de profil' : 'Augmenter votre profil'}
                   </h2>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     {user?.clientId && user?.deliveryPersonId
                       ? 'Vous avez les deux comptes. Basculez d\'un dashboard à l\'autre.'
                       : 'Créez un second profil pour accéder à plus de fonctionnalités.'}
@@ -1012,18 +1418,18 @@ export function FreelancerDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
                   {/* Go — masqué si on a déjà un compte Go (clientId) */}
                   {!user?.clientId && (
-                    <Card className="relative overflow-hidden border-2 border-gray-200 hover:border-orange-300 transition-all hover:shadow-xl cursor-pointer group">
+                    <Card className="relative overflow-hidden border-2 border-border hover:border-orange-300 transition-all hover:shadow-xl cursor-pointer group">
                       <CardContent className="p-6 flex flex-col items-center text-center space-y-4">
                         <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-amber-500 rounded-2xl flex items-center justify-center">
                           <Package className="w-8 h-8 text-white" />
                         </div>
                         <div>
-                          <h3 className="text-xl font-bold text-gray-900">Espace Go</h3>
-                          <p className="text-sm text-gray-500 mt-1">
+                          <h3 className="text-xl font-bold text-foreground">Espace Go</h3>
+                          <p className="text-sm text-muted-foreground mt-1">
                             Espace expéditeur. Publiez des annonces, trouvez un livreur et suivez vos colis.
                           </p>
                         </div>
-                        <div className="w-full space-y-2 text-sm text-gray-600">
+                        <div className="w-full space-y-2 text-sm text-muted-foreground">
                           <div className="flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
                             <span>Publiez des annonces facilement</span>
@@ -1048,13 +1454,24 @@ export function FreelancerDashboard() {
                     </Card>
                   )}
 
-                  {/* Message si on a déjà les 2 comptes */}
+                  {/* Switch buttons si on a déjà les 2 comptes */}
                   {user?.clientId && user?.deliveryPersonId && (
-                    <div className="md:col-span-2 text-center py-8">
-                      <div className="inline-flex items-center gap-2 bg-orange-50 text-orange-700 px-4 py-2 rounded-lg text-sm font-medium">
-                        <CheckCircle2 className="w-4 h-4" />
-                        Vous avez les deux profils. Utilisez le bouton ci-dessus pour basculer.
-                      </div>
+                    <div className="md:col-span-2 flex flex-col sm:flex-row items-center justify-center gap-3 py-4">
+                      <Button
+                        className="w-full sm:w-auto bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white h-12 px-8 text-base font-semibold"
+                        onClick={() => router.push('/user')}
+                      >
+                        <UserCircle className="w-4 h-4 mr-2" />
+                        Espace User
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full sm:w-auto border-orange-500 text-orange-600 hover:bg-primary/10 h-12 px-8 text-base font-semibold"
+                        onClick={() => router.push('/go')}
+                      >
+                        <Package className="w-4 h-4 mr-2" />
+                        Espace Go
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -1064,73 +1481,27 @@ export function FreelancerDashboard() {
             {/* ── Tab: Missions ── */}
             {activeTab === 'missions' && (
               <>
+                {missionsLoading ? (
+                  <div className="flex items-center justify-center py-16 text-muted-foreground gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="text-sm">Chargement des missions…</span>
+                  </div>
+                ) : missions.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
+                    <ClipboardList className="w-12 h-12 text-gray-300" />
+                    <p className="text-base font-semibold text-foreground/90">Aucune mission disponible</p>
+                    <p className="text-sm text-muted-foreground max-w-sm">Les nouvelles missions apparaîtront ici dès qu&apos;elles seront publiées.</p>
+                  </div>
+                ) : (
                 <div className="grid lg:grid-cols-2 gap-4">
-                  {[
-                    {
-                      id: 'MSN-001',
-                      title: 'Colis express',
-                      description: 'Livraison d\'un colis de vêtements — fragile, manier avec soin.',
-                      pickupCity: 'Bastos',
-                      pickupStreet: 'Rue Bastos, Yaoundé',
-                      deliveryCity: 'Mvan',
-                      deliveryStreet: 'Carrefour Mvan, Yaoundé',
-                      distance: 4.2,
-                      amount: 2500,
-                      status: 'EN_COURS',
-                      recipientFirstName: 'Kouamé',
-                      recipientLastName: 'Yves',
-                      recipientPhone: '+237 677 001 002',
-                      transportMethod: 'moto',
-                      paymentMethod: 'Mobile Money',
-                      duration: 18,
-                      pickupLat: 3.8667, pickupLng: 11.5167,
-                      deliveryLat: 3.8500, deliveryLng: 11.5100,
-                      packet: { designation: 'Vêtements', weight: '2', length: '40', width: '30', height: '20' },
-                    },
-                    {
-                      id: 'MSN-002',
-                      title: 'Documents urgents',
-                      description: 'Dossier administratif à remettre en mains propres au destinataire.',
-                      pickupCity: 'Plateau Ateme',
-                      pickupStreet: 'Plateau Ateme, Yaoundé',
-                      deliveryCity: 'Centre-ville',
-                      deliveryStreet: 'Avenue Kennedy, Yaoundé',
-                      distance: 6.8,
-                      amount: 3500,
-                      status: 'ASSIGNEE',
-                      recipientFirstName: 'Marie',
-                      recipientLastName: 'Biya',
-                      recipientPhone: '+237 699 200 300',
-                      transportMethod: 'voiture',
-                      paymentMethod: 'Espèces',
-                      duration: 29,
-                      pickupLat: 3.8800, pickupLng: 11.5300,
-                      deliveryLat: 3.8650, deliveryLng: 11.5200,
-                      packet: { designation: 'Documents', weight: '0.5', length: '30', width: '20', height: '5' },
-                    },
-                    {
-                      id: 'MSN-003',
-                      title: 'Colis alimentaire',
-                      description: 'Courses du marché — sacs lourds, prévoir deux voyages si nécessaire.',
-                      pickupCity: 'Mokolo',
-                      pickupStreet: 'Marché Mokolo, Yaoundé',
-                      deliveryCity: 'Ngousso',
-                      deliveryStreet: 'Ngousso Village, Yaoundé',
-                      distance: 3.1,
-                      amount: 1800,
-                      status: 'TERMINEE',
-                      recipientFirstName: 'Aimé',
-                      recipientLastName: 'Ngono',
-                      recipientPhone: '+237 655 400 500',
-                      transportMethod: 'moto',
-                      paymentMethod: 'Mobile Money',
-                      duration: 14,
-                      pickupLat: 3.8720, pickupLng: 11.5080,
-                      deliveryLat: 3.8600, deliveryLng: 11.5250,
-                      packet: { designation: 'Alimentaire', weight: '8', length: '50', width: '40', height: '30' },
-                    },
-                  ].map(mission => (
-                    <Card key={mission.id} className="bg-white border border-gray-200 shadow-md hover:shadow-lg transition-shadow rounded-xl">
+                  {missions.map(raw => {
+                    const mission = mapMissionForUI(raw)
+                    const selfId = user?.deliveryPersonId || user?.id
+                    const isTerminated = mission.status === 'TERMINEE'
+                    const assignedToSelf = !!mission.assignedToId && mission.assignedToId === selfId
+                    const acceptDisabled = isTerminated || assignedToSelf || acceptingMissionId === mission.id
+                    return (
+                    <Card key={mission.id} className="bg-card border border-border shadow-md hover:shadow-lg transition-shadow rounded-xl">
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between">
                           <div className="space-y-1">
@@ -1144,36 +1515,54 @@ export function FreelancerDashboard() {
                         </div>
                       </CardHeader>
                       <CardContent className="space-y-3">
-                        <p className="text-sm text-gray-500 line-clamp-2">{mission.description}</p>
+                        <p className="text-sm text-muted-foreground line-clamp-2">{mission.description}</p>
                         <div className="flex items-start gap-2">
                           <MapPin className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
                           <div className="space-y-1 flex-1">
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Retrait:</span> {mission.pickupStreet}</p></div>
-                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-gray-700"><span className="font-medium">Livraison:</span> {mission.deliveryStreet}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Retrait:</span> {mission.pickupStreet}</p></div>
+                            <div className="flex items-center gap-2"><div className="w-2 h-2 bg-red-500 rounded-full" /><p className="text-sm text-foreground/90"><span className="font-medium">Livraison:</span> {mission.deliveryStreet}</p></div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between text-sm text-gray-600 pt-2 border-t">
-                          <div className="flex items-center gap-2"><Navigation className="w-4 h-4" /><span>{mission.distance.toFixed(1)} km</span></div>
+                        <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t">
+                          <div className="flex items-center gap-2"><Navigation className="w-4 h-4" /><span>{mission.distance != null ? `${Number(mission.distance).toFixed(1)} km` : '—'}</span></div>
                           <Badge variant="outline" className={cn(
                             'text-[10px]',
                             mission.status === 'EN_COURS' && 'bg-blue-50 text-blue-700 border-blue-200',
-                            mission.status === 'ASSIGNEE' && 'bg-orange-50 text-orange-700 border-orange-200',
+                            mission.status === 'ASSIGNEE' && 'bg-primary/10 text-orange-700 border-orange-200',
                             mission.status === 'TERMINEE' && 'bg-green-50 text-green-700 border-green-200',
                           )}>
                             {mission.status === 'EN_COURS' && <><Truck className="w-2.5 h-2.5 mr-1 inline" />En cours</>}
                             {mission.status === 'ASSIGNEE' && <><Clock className="w-2.5 h-2.5 mr-1 inline" />Assignée</>}
                             {mission.status === 'TERMINEE' && <><CheckCircle2 className="w-2.5 h-2.5 mr-1 inline" />Terminée</>}
+                            {!['EN_COURS', 'ASSIGNEE', 'TERMINEE'].includes(mission.status) && mission.status}
                           </Badge>
                           <div className="flex items-center gap-1"><DollarSign className="w-4 h-4 text-green-600" /><span className="font-semibold text-green-600">{fmt(mission.amount)} FCFA</span></div>
                         </div>
                         <div className="flex gap-2 pt-2">
-                          <Button size="sm" variant="outline" className="flex-1 border-orange-500 text-orange-600 hover:bg-orange-50" onClick={() => { setSelectedMission(mission); setMissionDetailsOpen(true) }}>Voir les détails</Button>
-                          <Button size="sm" className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-medium">Accepter la mission</Button>
+                          <Button size="sm" variant="outline" className="flex-1 border-orange-500 text-orange-600 hover:bg-primary/10" onClick={() => { setSelectedMission(mission); setMissionDetailsOpen(true) }}>Voir les détails</Button>
+                          <Button
+                            size="sm"
+                            className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-medium disabled:opacity-60"
+                            disabled={acceptDisabled}
+                            onClick={() => handleAcceptMission(mission.id)}
+                          >
+                            {acceptingMissionId === mission.id ? (
+                              <><Loader2 className="w-4 h-4 mr-1 animate-spin" />Acceptation…</>
+                            ) : assignedToSelf ? (
+                              'Déjà acceptée'
+                            ) : isTerminated ? (
+                              'Terminée'
+                            ) : (
+                              'Accepter la mission'
+                            )}
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
-                  ))}
+                    )
+                  })}
                 </div>
+                )}
 
                 {/* Dialog Détails Mission */}
                 <Dialog open={missionDetailsOpen} onOpenChange={o => { setMissionDetailsOpen(o); if (!o) setSelectedMission(null) }}>
@@ -1192,23 +1581,23 @@ export function FreelancerDashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
                       {/* Colonne gauche : trajet + carte */}
                       <div className="space-y-4">
-                        <div className="bg-gray-50 p-4 rounded-xl space-y-4">
+                        <div className="bg-muted p-4 rounded-xl space-y-4">
                           <div className="flex items-start gap-3">
                             <div className="w-2 h-2 bg-green-500 rounded-full mt-2" />
                             <div>
-                              <p className="text-xs text-gray-500 uppercase font-bold">Lieu de Retrait</p>
-                              <p className="text-sm text-gray-700">{selectedMission?.pickupStreet}</p>
+                              <p className="text-xs text-muted-foreground uppercase font-bold">Lieu de Retrait</p>
+                              <p className="text-sm text-foreground/90">{selectedMission?.pickupStreet}</p>
                             </div>
                           </div>
                           <div className="flex items-start gap-3">
                             <div className="w-2 h-2 bg-red-500 rounded-full mt-2" />
                             <div>
-                              <p className="text-xs text-gray-500 uppercase font-bold">Lieu de Livraison</p>
-                              <p className="text-sm text-gray-700">{selectedMission?.deliveryStreet}</p>
+                              <p className="text-xs text-muted-foreground uppercase font-bold">Lieu de Livraison</p>
+                              <p className="text-sm text-foreground/90">{selectedMission?.deliveryStreet}</p>
                             </div>
                           </div>
                         </div>
-                        <div className="rounded-xl overflow-hidden border border-gray-200 shadow-sm h-64 relative z-0">
+                        <div className="rounded-xl overflow-hidden border border-border shadow-sm h-64 relative z-0">
                           {selectedMission?.pickupLat && selectedMission?.deliveryLat && (
                             <MapLeaflet
                               center={[(selectedMission.pickupLat + selectedMission.deliveryLat) / 2, (selectedMission.pickupLng + selectedMission.deliveryLng) / 2]}
@@ -1221,18 +1610,18 @@ export function FreelancerDashboard() {
                             />
                           )}
                         </div>
-                        <div className="flex justify-between items-center p-4 bg-orange-50 rounded-xl">
-                          <div className="flex items-center gap-2"><Navigation className="w-5 h-5 text-orange-600" /><span className="font-bold">{selectedMission?.distance} km</span></div>
-                          <div className="flex items-center gap-2"><Clock className="w-5 h-5 text-orange-600" /><span className="font-bold">{selectedMission?.duration} min</span></div>
+                        <div className="flex justify-between items-center p-4 bg-primary/10 rounded-xl">
+                          <div className="flex items-center gap-2"><Navigation className="w-5 h-5 text-orange-600" /><span className="font-bold">{selectedMission?.distance != null ? `${selectedMission.distance} km` : '—'}</span></div>
+                          <div className="flex items-center gap-2"><Clock className="w-5 h-5 text-orange-600" /><span className="font-bold">{selectedMission?.duration != null ? `${selectedMission.duration} min` : '—'}</span></div>
                           <div className="text-lg font-black text-orange-600">{selectedMission ? fmt(selectedMission.amount) : ''} FCFA</div>
                         </div>
                         <div className="grid grid-cols-2 gap-3 text-sm">
-                          <div className="bg-gray-50 p-3 rounded-lg">
-                            <p className="text-xs text-gray-500">Mode de transport</p>
+                          <div className="bg-muted p-3 rounded-lg">
+                            <p className="text-xs text-muted-foreground">Mode de transport</p>
                             <p className="font-medium capitalize">{selectedMission?.transportMethod}</p>
                           </div>
-                          <div className="bg-gray-50 p-3 rounded-lg">
-                            <p className="text-xs text-gray-500">Paiement</p>
+                          <div className="bg-muted p-3 rounded-lg">
+                            <p className="text-xs text-muted-foreground">Paiement</p>
                             <p className="font-medium">{selectedMission?.paymentMethod}</p>
                           </div>
                         </div>
@@ -1242,33 +1631,33 @@ export function FreelancerDashboard() {
                         {selectedMission?.description && (
                           <div>
                             <h4 className="text-sm font-bold uppercase tracking-wider mb-2">Description</h4>
-                            <p className="text-sm text-gray-600">{selectedMission.description}</p>
+                            <p className="text-sm text-muted-foreground">{selectedMission.description}</p>
                           </div>
                         )}
                         {selectedMission?.packet && (
                           <div>
                             <h4 className="text-sm font-bold uppercase tracking-wider mb-3 border-b pb-1">Détails du Colis</h4>
                             <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm">
-                              <div><p className="text-xs text-gray-500">Désignation</p><p className="font-medium">{selectedMission.packet.designation}</p></div>
-                              <div><p className="text-xs text-gray-500">Poids</p><p className="font-medium">{selectedMission.packet.weight} kg</p></div>
-                              <div className="col-span-2"><p className="text-xs text-gray-500">Dimensions (L×l×H)</p><p className="font-medium">{selectedMission.packet.length} × {selectedMission.packet.width} × {selectedMission.packet.height} cm</p></div>
+                              <div><p className="text-xs text-muted-foreground">Désignation</p><p className="font-medium">{selectedMission.packet.designation}</p></div>
+                              <div><p className="text-xs text-muted-foreground">Poids</p><p className="font-medium">{selectedMission.packet.weight} kg</p></div>
+                              <div className="col-span-2"><p className="text-xs text-muted-foreground">Dimensions (L×l×H)</p><p className="font-medium">{selectedMission.packet.length} × {selectedMission.packet.width} × {selectedMission.packet.height} cm</p></div>
                             </div>
                           </div>
                         )}
                         <div className="border-t pt-4">
-                          <h4 className="text-sm font-bold uppercase tracking-wider mb-3">Destinataire</h4>
+                          <h4 className="text-sm font-bold uppercase tracking-wider mb-3">Expéditeur</h4>
                           <div className="bg-blue-50 p-4 rounded-xl space-y-2">
                             {(selectedMission?.recipientFirstName || selectedMission?.recipientLastName) && (
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">
                                   {selectedMission?.recipientFirstName?.charAt(0) || '?'}
                                 </div>
-                                <p className="font-bold text-gray-900">{selectedMission?.recipientFirstName} {selectedMission?.recipientLastName}</p>
+                                <p className="font-bold text-foreground">{selectedMission?.recipientFirstName} {selectedMission?.recipientLastName}</p>
                               </div>
                             )}
-                            {selectedMission?.recipientPhone && (
-                              <div className="flex items-center gap-2 text-sm text-gray-600">
-                                <Phone className="w-4 h-4" /><span>{selectedMission.recipientPhone}</span>
+                            {selectedMission?.shipperEmail && (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Mail className="w-4 h-4" /><span>{selectedMission.shipperEmail}</span>
                               </div>
                             )}
                           </div>
@@ -1284,35 +1673,58 @@ export function FreelancerDashboard() {
             {activeTab === 'politiques' && (
               <div className="max-w-4xl mx-auto space-y-6">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Politiques Freelancer</h2>
-                  <p className="text-sm text-gray-500 mt-1">Paramètres de disponibilités, tarifs et colis acceptés</p>
+                  <h2 className="text-2xl font-bold text-foreground">Politiques Freelancer</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Paramètres de disponibilités, tarifs et colis acceptés</p>
                 </div>
 
+                {policiesLoading ? (
+                  <div className="flex items-center justify-center py-16 text-muted-foreground gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="text-sm">Chargement des politiques…</span>
+                  </div>
+                ) : (
+                <>
                 {/* Disponibilités */}
                 <Card>
                   <CardHeader><CardTitle className="flex items-center gap-2"><CalendarIcon className="w-5 h-5 text-orange-600" />Disponibilités hebdomadaires</CardTitle></CardHeader>
                   <CardContent className="space-y-3">
-                    {[
-                      { day: 'Lundi', defaultChecked: true, start: '08:00', end: '18:00' },
-                      { day: 'Mardi', defaultChecked: true, start: '08:00', end: '18:00' },
-                      { day: 'Mercredi', defaultChecked: true, start: '08:00', end: '18:00' },
-                      { day: 'Jeudi', defaultChecked: true, start: '08:00', end: '18:00' },
-                      { day: 'Vendredi', defaultChecked: true, start: '08:00', end: '18:00' },
-                      { day: 'Samedi', defaultChecked: false, start: '09:00', end: '13:00' },
-                      { day: 'Dimanche', defaultChecked: false, start: '09:00', end: '13:00' },
-                    ].map(d => (
-                      <div key={d.day} className="grid grid-cols-[140px_1fr_1fr] items-center gap-4 p-3 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                    {policies.availability.map((d, idx) => (
+                      <div key={d.day} className="grid grid-cols-[140px_1fr_1fr] items-center gap-4 p-3 rounded-lg border border-border hover:bg-muted transition-colors">
                         <label className="flex items-center gap-3 cursor-pointer">
-                          <input type="checkbox" defaultChecked={d.defaultChecked} className="rounded border-gray-300 text-orange-500 focus:ring-orange-500 w-4 h-4" />
-                          <span className="text-sm font-semibold text-gray-800">{d.day}</span>
+                          <input
+                            type="checkbox"
+                            checked={d.active}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              availability: prev.availability.map((a, i) => i === idx ? { ...a, active: e.target.checked } : a),
+                            }))}
+                            className="rounded border-border text-orange-500 focus:ring-orange-500 w-4 h-4"
+                          />
+                          <span className="text-sm font-semibold text-foreground">{d.day}</span>
                         </label>
                         <div className="flex flex-col gap-1">
-                          <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Début</span>
-                          <input type="time" defaultValue={d.start} className="p-2 text-sm rounded border border-gray-200 focus:ring-orange-500 focus:border-orange-500 outline-none" />
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Début</span>
+                          <input
+                            type="time"
+                            value={d.start}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              availability: prev.availability.map((a, i) => i === idx ? { ...a, start: e.target.value } : a),
+                            }))}
+                            className="p-2 text-sm rounded border border-border focus:ring-orange-500 focus:border-orange-500 outline-none"
+                          />
                         </div>
                         <div className="flex flex-col gap-1">
-                          <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Fin</span>
-                          <input type="time" defaultValue={d.end} className="p-2 text-sm rounded border border-gray-200 focus:ring-orange-500 focus:border-orange-500 outline-none" />
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Fin</span>
+                          <input
+                            type="time"
+                            value={d.end}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              availability: prev.availability.map((a, i) => i === idx ? { ...a, end: e.target.value } : a),
+                            }))}
+                            className="p-2 text-sm rounded border border-border focus:ring-orange-500 focus:border-orange-500 outline-none"
+                          />
                         </div>
                       </div>
                     ))}
@@ -1327,32 +1739,65 @@ export function FreelancerDashboard() {
                       <div>
                         <Label className="text-sm font-semibold">Prix par kilomètre (FCFA)</Label>
                         <div className="relative mt-1.5">
-                          <input type="number" defaultValue={250} className="w-full p-3 pr-12 rounded-lg border border-gray-200 focus:ring-orange-500 focus:border-orange-500 outline-none text-sm" />
-                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-xs">/km</span>
+                          <input
+                            type="number"
+                            value={policies.pricing.pricePerKm}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              pricing: { ...prev.pricing, pricePerKm: Number(e.target.value) || 0 },
+                            }))}
+                            className="w-full p-3 pr-12 rounded-lg border border-border focus:ring-orange-500 focus:border-orange-500 outline-none text-sm"
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">/km</span>
                         </div>
                       </div>
                       <div>
                         <Label className="text-sm font-semibold">Prix par m³ (FCFA)</Label>
                         <div className="relative mt-1.5">
-                          <input type="number" defaultValue={1500} className="w-full p-3 pr-12 rounded-lg border border-gray-200 focus:ring-orange-500 focus:border-orange-500 outline-none text-sm" />
-                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-xs">/m³</span>
+                          <input
+                            type="number"
+                            value={policies.pricing.pricePerM3}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              pricing: { ...prev.pricing, pricePerM3: Number(e.target.value) || 0 },
+                            }))}
+                            className="w-full p-3 pr-12 rounded-lg border border-border focus:ring-orange-500 focus:border-orange-500 outline-none text-sm"
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">/m³</span>
                         </div>
                       </div>
                     </div>
-                    <div className="p-4 bg-gray-50 rounded-xl">
+                    <div className="p-4 bg-muted rounded-xl">
                       <div className="flex items-center justify-between mb-3">
                         <div>
-                          <p className="text-sm font-semibold text-gray-800">Surfacturation par minute d'attente</p>
-                          <p className="text-xs text-gray-500">Frais pour temps d'attente au ramassage/livraison</p>
+                          <p className="text-sm font-semibold text-foreground">Surfacturation par minute d&apos;attente</p>
+                          <p className="text-xs text-muted-foreground">Frais pour temps d&apos;attente au ramassage/livraison</p>
                         </div>
                         <label className="relative inline-flex items-center cursor-pointer">
-                          <input type="checkbox" defaultChecked className="sr-only peer" />
-                          <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-orange-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
+                          <input
+                            type="checkbox"
+                            checked={policies.pricing.waitFeeEnabled}
+                            onChange={e => setPolicies(prev => ({
+                              ...prev,
+                              pricing: { ...prev.pricing, waitFeeEnabled: e.target.checked },
+                            }))}
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:bg-orange-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-card after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
                         </label>
                       </div>
                       <div>
-                        <Label className="text-sm font-semibold">Tarif d'attente (FCFA/min)</Label>
-                        <input type="number" defaultValue={50} className="mt-1.5 w-full p-3 rounded-lg border border-gray-200 focus:ring-orange-500 focus:border-orange-500 outline-none text-sm bg-white" />
+                        <Label className="text-sm font-semibold">Tarif d&apos;attente (FCFA/min)</Label>
+                        <input
+                          type="number"
+                          value={policies.pricing.waitFeePerMin ?? 50}
+                          disabled={!policies.pricing.waitFeeEnabled}
+                          onChange={e => setPolicies(prev => ({
+                            ...prev,
+                            pricing: { ...prev.pricing, waitFeePerMin: Number(e.target.value) || 0 },
+                          }))}
+                          className="mt-1.5 w-full p-3 rounded-lg border border-border focus:ring-orange-500 focus:border-orange-500 outline-none text-sm bg-card disabled:opacity-50"
+                        />
                       </div>
                     </div>
                   </CardContent>
@@ -1365,41 +1810,130 @@ export function FreelancerDashboard() {
                     <div>
                       <Label className="text-sm font-semibold">Plage de poids (kg)</Label>
                       <div className="flex items-center gap-4 mt-2">
-                        <input type="number" defaultValue={0} placeholder="Min" className="w-full p-3 rounded-lg border border-gray-200 text-sm outline-none focus:border-orange-500" />
-                        <span className="text-gray-400">à</span>
-                        <input type="number" defaultValue={50} placeholder="Max" className="w-full p-3 rounded-lg border border-gray-200 text-sm outline-none focus:border-orange-500" />
+                        <input
+                          type="number"
+                          value={policies.weightRange?.min ?? 0}
+                          placeholder="Min"
+                          onChange={e => setPolicies(prev => ({
+                            ...prev,
+                            weightRange: { min: Number(e.target.value) || 0, max: prev.weightRange?.max ?? 50 },
+                          }))}
+                          className="w-full p-3 rounded-lg border border-border text-sm outline-none focus:border-orange-500"
+                        />
+                        <span className="text-muted-foreground">à</span>
+                        <input
+                          type="number"
+                          value={policies.weightRange?.max ?? 50}
+                          placeholder="Max"
+                          onChange={e => setPolicies(prev => ({
+                            ...prev,
+                            weightRange: { min: prev.weightRange?.min ?? 0, max: Number(e.target.value) || 0 },
+                          }))}
+                          className="w-full p-3 rounded-lg border border-border text-sm outline-none focus:border-orange-500"
+                        />
                       </div>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-gray-800 mb-3">Styles de colis acceptés</p>
+                      <p className="text-sm font-semibold text-foreground mb-3">Styles de colis acceptés</p>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         {[
-                          { label: 'Standard', checked: true, icon: <Package className="w-7 h-7 mb-2 text-gray-500" /> },
-                          { label: 'Fragile', checked: false, icon: <AlertTriangle className="w-7 h-7 mb-2 text-gray-500" /> },
-                          { label: 'Périssable', checked: false, icon: <Flame className="w-7 h-7 mb-2 text-gray-500" /> },
-                        ].map(c => (
-                          <label key={c.label} className="flex flex-col items-center p-4 rounded-xl border border-gray-200 hover:border-orange-300 cursor-pointer transition-all has-[:checked]:bg-orange-50 has-[:checked]:border-orange-400">
-                            <input type="checkbox" defaultChecked={c.checked} className="hidden" />
+                          { key: 'standard' as const, label: 'Standard', icon: <Package className="w-7 h-7 mb-2 text-muted-foreground" /> },
+                          { key: 'fragile' as const, label: 'Fragile', icon: <AlertTriangle className="w-7 h-7 mb-2 text-muted-foreground" /> },
+                          { key: 'perishable' as const, label: 'Périssable', icon: <Flame className="w-7 h-7 mb-2 text-muted-foreground" /> },
+                        ].map(c => {
+                          const checked = !!(policies.acceptedPackages[c.key] ?? (c.key === 'standard' ? policies.acceptedPackages.colisStandard : false))
+                          return (
+                          <label key={c.key} className={cn(
+                            'flex flex-col items-center p-4 rounded-xl border cursor-pointer transition-all',
+                            checked ? 'bg-primary/10 border-orange-400' : 'border-border hover:border-orange-300',
+                          )}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={e => setPolicies(prev => ({
+                                ...prev,
+                                acceptedPackages: {
+                                  ...prev.acceptedPackages,
+                                  [c.key]: e.target.checked,
+                                  ...(c.key === 'standard' ? { colisStandard: e.target.checked } : {}),
+                                  ...(c.key === 'perishable' ? { alimentaire: e.target.checked } : {}),
+                                },
+                              }))}
+                              className="hidden"
+                            />
                             {c.icon}
-                            <span className="text-xs font-bold text-gray-700">{c.label}</span>
+                            <span className="text-xs font-bold text-foreground/90">{c.label}</span>
                           </label>
-                        ))}
+                          )
+                        })}
                       </div>
                     </div>
                     <div className="flex justify-end">
-                      <Button className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-8">
-                        Enregistrer les modifications
+                      <Button
+                        className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-8"
+                        onClick={handleSavePolicies}
+                        disabled={policiesSaving}
+                      >
+                        {policiesSaving ? (
+                          <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Enregistrement…</>
+                        ) : (
+                          'Enregistrer les modifications'
+                        )}
                       </Button>
                     </div>
                   </CardContent>
                 </Card>
+                </>
+                )}
 
               </div>
             )}
 
+            {/* ── Tab: Support ── */}
+            {activeTab === 'support' && (
+              <SupportHub
+                role="LIVREUR"
+                actorId={user?.actorId || user?.deliveryPersonId || user?.id || ''}
+                tenantId={user?.tenantId || ''}
+                prefill={supportPrefill}
+              />
+            )}
+
+              </motion.div>
+            </AnimatePresence>
           </div>
         </main>
       </div>
+
+      {/* ── Bottom nav mobile ── */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border safe-area-pb">
+        <div className="grid grid-cols-5 h-16">
+          {[
+            { tab: 'accueil', icon: LayoutDashboard, label: 'Accueil' },
+            { tab: 'missions', icon: ClipboardList, label: 'Missions' },
+            { tab: 'annonces', icon: Megaphone, label: 'Annonces' },
+            { tab: 'wallet', icon: WalletIcon, label: 'Wallet' },
+            { tab: 'profil', icon: UserCircle, label: 'Profil' },
+          ].map(item => {
+            const Icon = item.icon
+            const active = activeTab === item.tab
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => setActiveTab(item.tab)}
+                className={cn(
+                  'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
+                  active ? 'text-orange-600' : 'text-muted-foreground',
+                )}
+              >
+                <Icon className={cn('w-5 h-5', active && 'text-orange-500')} />
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
       {/* ── Dialog Retrait Wallet ── */}
       <Dialog open={showRetraitDialog} onOpenChange={setShowRetraitDialog}>
@@ -1409,23 +1943,23 @@ export function FreelancerDashboard() {
             <DialogDescription>{retraitMethod === 'momo' ? 'Effectuez un retrait vers votre compte Mobile Money' : 'Effectuez un retrait vers votre compte bancaire'}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="flex items-center gap-3 p-3 bg-orange-50 rounded-lg border border-orange-100">
-              {retraitMethod === 'momo' ? <><Smartphone className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-gray-900">Mobile Money</p><p className="text-xs text-gray-500">MTN / Moov / Orange Money</p></div></>
-                : <><Building2 className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-gray-900">Virement bancaire</p><p className="text-xs text-gray-500">Vers votre compte bancaire</p></div></>}
+            <div className="flex items-center gap-3 p-3 bg-primary/10 rounded-lg border border-orange-100">
+              {retraitMethod === 'momo' ? <><Smartphone className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-foreground">Mobile Money</p><p className="text-xs text-muted-foreground">MTN / Moov / Orange Money</p></div></>
+                : <><Building2 className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-foreground">Virement bancaire</p><p className="text-xs text-muted-foreground">Vers votre compte bancaire</p></div></>}
             </div>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-500">Solde disponible</span>
+              <span className="text-muted-foreground">Solde disponible</span>
               <span className="font-bold text-green-600">{walletData.available.toLocaleString()} FCFA</span>
             </div>
             <div>
               <Label htmlFor="retrait-amount" className="text-sm font-medium">Montant (FCFA)</Label>
               <Input id="retrait-amount" type="number" placeholder="Entrez le montant" value={retraitAmount} onChange={e => setRetraitAmount(e.target.value)} min={500} max={walletData.available} className="mt-1.5" />
-              <p className="text-[10px] text-gray-400 mt-1">Minimum : 500 FCFA</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Minimum : 500 FCFA</p>
             </div>
             <div className="flex gap-2">
               {[1000, 5000, 10000, 20000].map(amount => (
                 <button key={amount} onClick={() => setRetraitAmount(String(amount))}
-                  className={cn('flex-1 py-2 rounded-lg text-xs font-medium border transition-colors', retraitAmount === String(amount) ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-700 border-gray-200 hover:border-orange-300')}>
+                  className={cn('flex-1 py-2 rounded-lg text-xs font-medium border transition-colors', retraitAmount === String(amount) ? 'bg-orange-500 text-white border-orange-500' : 'bg-card text-foreground/90 border-border hover:border-orange-300')}>
                   {amount >= 1000 ? `${amount / 1000}k` : amount}
                 </button>
               ))}
@@ -1440,6 +1974,7 @@ export function FreelancerDashboard() {
         </DialogContent>
       </Dialog>
 
+      <FloatingChatWidget />
     </div>
   )
 }

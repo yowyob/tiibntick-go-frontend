@@ -125,12 +125,12 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
         <h2 className="text-xl md:text-2xl font-bold bg-gradient-to-r from-orange-600 to-amber-600 dark:from-orange-400 dark:to-amber-400 bg-clip-text text-transparent">
           Signature Numérique
         </h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">Signez pour valider vos informations</p>
+        <p className="text-sm text-muted-foreground mt-1">Signez pour valider vos informations</p>
       </div>
       
       {/* Zone de signature */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-orange-100 dark:border-orange-800 p-3 mb-4">
-        <div className="relative w-full h-32 md:h-40 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-gray-700 dark:to-gray-600 border-2 border-dashed border-orange-200 dark:border-orange-600 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-xl border border-orange-100 dark:border-orange-800 p-3 mb-4">
+        <div className="relative w-full h-32 md:h-40 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/40 dark:to-amber-950/30 border-2 border-dashed border-orange-200 dark:border-orange-700 overflow-hidden">
           {!hasSignature && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center text-orange-400 dark:text-orange-300">
@@ -161,7 +161,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
             onClick={clear} 
             disabled={!hasSignature}
             whileTap={{ scale: 0.95 }}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 dark:from-red-600 dark:to-red-700 text-white rounded-xl font-semibold shadow-lg disabled:from-gray-300 disabled:to-gray-400 dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:shadow-none transition-all duration-200"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 dark:from-red-600 dark:to-red-700 text-white rounded-xl font-semibold shadow-lg disabled:from-background disabled:to-muted dark:disabled:from-background dark:disabled:to-muted disabled:shadow-none transition-all duration-200"
           >
             <TrashIcon className="w-5 h-5" />
             <span>Effacer</span>
@@ -171,7 +171,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
             onClick={handleSubmit} 
             disabled={!hasSignature}
             whileTap={{ scale: 0.95 }}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 text-white rounded-xl font-semibold shadow-lg disabled:from-gray-300 disabled:to-gray-400 dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:shadow-none transition-all duration-200"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 text-white rounded-xl font-semibold shadow-lg disabled:from-background disabled:to-muted dark:disabled:from-background dark:disabled:to-muted disabled:shadow-none transition-all duration-200"
           >
             <CheckCircleIcon className="w-5 h-5" />
             <span>Valider</span>
@@ -184,7 +184,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
             onClick={onBack}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            className="flex items-center gap-2 px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200"
+            className="flex items-center gap-2 px-6 py-3 bg-muted text-foreground/90 rounded-xl font-semibold hover:bg-muted transition-all duration-200"
           >
             <ArrowLeftIcon className="w-5 h-5" />
             Précédent
@@ -196,7 +196,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
               disabled={!hasSignature}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 dark:from-red-600 dark:to-red-700 text-white rounded-xl font-semibold shadow-lg disabled:from-gray-300 disabled:to-gray-400 dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:shadow-none transition-all duration-200"
+              className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 dark:from-red-600 dark:to-red-700 text-white rounded-xl font-semibold shadow-lg disabled:from-background disabled:to-muted dark:disabled:from-background dark:disabled:to-muted disabled:shadow-none transition-all duration-200"
             >
               <TrashIcon className="w-5 h-5" />
               Effacer
@@ -207,7 +207,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
               disabled={!hasSignature}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 text-white rounded-xl font-semibold shadow-lg disabled:from-gray-300 disabled:to-gray-400 dark:disabled:from-gray-600 dark:disabled:to-gray-700 disabled:shadow-none transition-all duration-200"
+              className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 text-white rounded-xl font-semibold shadow-lg disabled:from-background disabled:to-muted dark:disabled:from-background dark:disabled:to-muted disabled:shadow-none transition-all duration-200"
             >
               Confirmer et Payer
               <CheckCircleIcon className="w-5 h-5" />
@@ -219,7 +219,7 @@ export default function SignatureStep({ onBack, onSubmit }: SignatureStepProps) 
         <motion.button 
           onClick={onBack}
           whileTap={{ scale: 0.98 }}
-          className="w-full md:hidden flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold transition-all duration-200"
+          className="w-full md:hidden flex items-center justify-center gap-2 px-4 py-3 bg-muted text-foreground/90 rounded-xl font-semibold transition-all duration-200"
         >
           <ArrowLeftIcon className="w-5 h-5" />
           Retour

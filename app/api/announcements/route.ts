@@ -1,56 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { formatAnnouncement } from '@/lib/announcement-mapper'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url)
+  const platform = searchParams.get('platform') // GO | FREELANCER | null = all
+
+  const where: any = { status: 'PUBLISHED' }
+  if (platform === 'GO' || platform === 'FREELANCER') {
+    where.platform = platform
+  }
+
   const announcements = await db.announcement.findMany({
-    where: { status: 'PUBLISHED' },
+    where,
     orderBy: { createdAt: 'desc' },
   })
 
-  const result = announcements.map((a) => ({
-    id: a.id,
-    clientId: a.clientId,
-    title: a.title,
-    description: a.description,
-    status: a.status,
-    createdAt: a.createdAt.toISOString(),
-    updatedAt: a.updatedAt.toISOString(),
-    recipientFirstName: a.recipientFirstName,
-    recipientLastName: a.recipientLastName,
-    recipientEmail: a.recipientEmail,
-    recipientPhone: a.recipientPhone,
-    shipperFirstName: a.shipperFirstName,
-    shipperLastName: a.shipperLastName,
-    shipperEmail: a.shipperEmail,
-    shipperPhone: a.shipperPhone,
-    amount: a.amount,
-    pickupAddress: typeof a.pickupAddress === 'string' ? JSON.parse(a.pickupAddress) : a.pickupAddress,
-    deliveryAddress: typeof a.deliveryAddress === 'string' ? JSON.parse(a.deliveryAddress) : a.deliveryAddress,
-    packet: typeof a.packet === 'string' ? JSON.parse(a.packet) : a.packet,
-    distance: a.distance,
-    duration: a.duration,
-    transportMethod: a.transportMethod,
-    paymentMethod: a.paymentMethod,
-    assignedDeliveryPersonId: a.assignedDeliveryPersonId ?? undefined,
-    assignedDeliveryPersonFirstName: undefined,
-    assignedDeliveryPersonLastName: undefined,
-    assignedDeliveryPersonEmail: undefined,
-    assignedDeliveryPersonPhone: undefined,
-  }))
-
-  return NextResponse.json(result)
+  return NextResponse.json(announcements.map((a) => formatAnnouncement(a)))
 }
 
 export async function POST(request: NextRequest) {
   const body = await request.json()
+
+  const platform = body.platform === 'FREELANCER' ? 'FREELANCER' : 'GO'
+  const pricingMode =
+    body.pricingMode === 'QUOTE' || platform === 'FREELANCER' ? 'QUOTE' : 'FIXED'
+
+  // Go = prix fixe obligatoire ; Freelancer = montant null jusqu'à acceptation d'offre
+  const amount =
+    pricingMode === 'QUOTE'
+      ? body.amount != null && body.amount > 0
+        ? body.amount
+        : null
+      : body.amount || 0
 
   const announcement = await db.announcement.create({
     data: {
       clientId: body.clientId,
       title: body.title,
       description: body.description || '',
-      status: body.autoPublish ? 'PUBLISHED' : 'DRAFT',
-      amount: body.amount || 0,
+      status: body.autoPublish !== false ? 'PUBLISHED' : 'DRAFT',
+      platform,
+      pricingMode,
+      amount,
       recipientFirstName: body.recipientFirstName || '',
       recipientLastName: body.recipientLastName || '',
       recipientEmail: body.recipientEmail || '',
@@ -66,37 +58,9 @@ export async function POST(request: NextRequest) {
       duration: body.duration,
       transportMethod: body.transportMethod || 'driving',
       paymentMethod: body.paymentMethod || 'CASH',
+      deliveryStatus: 'PENDING',
     },
   })
 
-  return NextResponse.json({
-    id: announcement.id,
-    clientId: announcement.clientId,
-    title: announcement.title,
-    description: announcement.description,
-    status: announcement.status,
-    createdAt: announcement.createdAt.toISOString(),
-    updatedAt: announcement.updatedAt.toISOString(),
-    recipientFirstName: announcement.recipientFirstName,
-    recipientLastName: announcement.recipientLastName,
-    recipientEmail: announcement.recipientEmail,
-    recipientPhone: announcement.recipientPhone,
-    shipperFirstName: announcement.shipperFirstName,
-    shipperLastName: announcement.shipperLastName,
-    shipperEmail: announcement.shipperEmail,
-    shipperPhone: announcement.shipperPhone,
-    amount: announcement.amount,
-    pickupAddress: typeof announcement.pickupAddress === 'string' ? JSON.parse(announcement.pickupAddress) : announcement.pickupAddress,
-    deliveryAddress: typeof announcement.deliveryAddress === 'string' ? JSON.parse(announcement.deliveryAddress) : announcement.deliveryAddress,
-    packet: typeof announcement.packet === 'string' ? JSON.parse(announcement.packet) : announcement.packet,
-    distance: announcement.distance,
-    duration: announcement.duration,
-    transportMethod: announcement.transportMethod,
-    paymentMethod: announcement.paymentMethod,
-    assignedDeliveryPersonId: announcement.assignedDeliveryPersonId ?? undefined,
-    assignedDeliveryPersonFirstName: undefined,
-    assignedDeliveryPersonLastName: undefined,
-    assignedDeliveryPersonEmail: undefined,
-    assignedDeliveryPersonPhone: undefined,
-  })
+  return NextResponse.json(formatAnnouncement(announcement))
 }

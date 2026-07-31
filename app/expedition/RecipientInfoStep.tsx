@@ -46,7 +46,7 @@ const InputField = ({ icon: Icon, id, error, ...props }: any) => (
     transition={{ duration: 0.3 }}
     className="group"
   >
-    <label htmlFor={id} className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5 tracking-wider">
+    <label htmlFor={id} className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
       {props.label}
     </label>
     <div className="relative">
@@ -55,14 +55,14 @@ const InputField = ({ icon: Icon, id, error, ...props }: any) => (
         whileHover={{ scale: 1.1 }}
         transition={{ duration: 0.2 }}
       >
-        <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 group-focus-within:text-orange-500 dark:group-focus-within:text-orange-400 transition-colors" />
+        <Icon className="w-4 h-4 text-muted-foreground group-focus-within:text-orange-500 dark:group-focus-within:text-orange-400 transition-colors" />
       </motion.div>
       <input
         id={id}
         {...props}
-        className={`w-full pl-10 pr-3 py-2.5 text-sm border-2 rounded-lg transition-all duration-200 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-gray-900 dark:text-gray-100
-          ${error ? 'border-red-300 dark:border-red-400 focus:border-red-500 dark:focus:border-red-400' : 'border-gray-200 dark:border-gray-600 focus:border-orange-500 dark:focus:border-orange-400'}
-          focus:ring-2 focus:ring-orange-500/20 dark:focus:ring-orange-400/20 focus:bg-white dark:focus:bg-gray-800 shadow-sm hover:shadow-md dark:shadow-gray-900/20 dark:hover:shadow-gray-900/40`}
+        className={`w-full pl-10 pr-3 py-2.5 text-sm border-2 rounded-lg transition-all duration-200 bg-card/90 backdrop-blur-sm text-foreground
+          ${error ? 'border-red-300 dark:border-red-400 focus:border-red-500 dark:focus:border-red-400' : 'border-border focus:border-orange-500 dark:focus:border-orange-400'}
+          focus:ring-2 focus:ring-orange-500/20 dark:focus:ring-orange-400/20 focus:bg-card shadow-sm hover:shadow-md  `}
       />
       <AnimatePresence>
         {error && (
@@ -87,7 +87,7 @@ const SelectField = ({ icon: Icon, id, error, children, ...props }: any) => (
     transition={{ duration: 0.3 }}
     className="group"
   >
-    <label htmlFor={id} className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5 tracking-wider">
+    <label htmlFor={id} className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
       {props.label}
     </label>
     <div className="relative">
@@ -96,19 +96,19 @@ const SelectField = ({ icon: Icon, id, error, children, ...props }: any) => (
         whileHover={{ scale: 1.1 }}
         transition={{ duration: 0.2 }}
       >
-        <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 group-focus-within:text-orange-500 dark:group-focus-within:text-orange-400 transition-colors" />
+        <Icon className="w-4 h-4 text-muted-foreground group-focus-within:text-orange-500 dark:group-focus-within:text-orange-400 transition-colors" />
       </motion.div>
       <select
         id={id}
         {...props}
-        className={`w-full pl-10 pr-8 py-2.5 text-sm border-2 rounded-lg appearance-none transition-all duration-200 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-gray-900 dark:text-gray-100
-          ${error ? 'border-red-300 dark:border-red-400 focus:border-red-500 dark:focus:border-red-400' : 'border-gray-200 dark:border-gray-600 focus:border-orange-500 dark:focus:border-orange-400'}
-          focus:ring-2 focus:ring-orange-500/20 dark:focus:ring-orange-400/20 focus:bg-white dark:focus:bg-gray-800 shadow-sm hover:shadow-md dark:shadow-gray-900/20 dark:hover:shadow-gray-900/40 cursor-pointer`}
+        className={`w-full pl-10 pr-8 py-2.5 text-sm border-2 rounded-lg appearance-none transition-all duration-200 bg-card/90 backdrop-blur-sm text-foreground
+          ${error ? 'border-red-300 dark:border-red-400 focus:border-red-500 dark:focus:border-red-400' : 'border-border focus:border-orange-500 dark:focus:border-orange-400'}
+          focus:ring-2 focus:ring-orange-500/20 dark:focus:ring-orange-400/20 focus:bg-card shadow-sm hover:shadow-md   cursor-pointer`}
       >
         {children}
       </select>
       <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-        <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </div>
@@ -188,7 +188,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
 
 
   return (
-    <div className="min-h-screen bg-transparent dark:bg-transparent relative overflow-hidden">
+    <div className="min-h-screen bg-transparent relative overflow-hidden">
       <FloatingIcon delay={0}>
         <Target className="w-16 h-16 absolute top-20 right-20" />
       </FloatingIcon>
@@ -210,7 +210,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
           transition={{ duration: 0.5, ease: "easeOut" }}
         >
           <motion.div
-            className="bg-white dark:bg-gray-900/95 backdrop-blur-md rounded-2xl shadow-xl dark:shadow-gray-900/50 border border-white/50 dark:border-gray-700/50 p-6"
+            className="bg-card backdrop-blur-md rounded-2xl shadow-xl dark:shadow-orange-900/10 border border-border p-6"
             initial={{ y: 20 }}
             animate={{ y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
@@ -228,7 +228,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.3 }}
-                className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-1"
+                className="text-2xl font-bold text-foreground mb-1"
               >
                 Informations destinataire
               </motion.h2>
@@ -236,7 +236,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.4 }}
-                className="text-sm text-gray-500 dark:text-gray-400"
+                className="text-sm text-muted-foreground"
               >
                 À qui souhaitez-vous envoyer ce colis ?
               </motion.p>
@@ -354,7 +354,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
               </div>
 
 
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5 tracking-wider">
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 tracking-wider">
                 Adresse de livraison
               </label>
               <AddressAutocomplete
@@ -405,7 +405,7 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
                   onClick={onBack}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="inline-flex items-center px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg font-semibold text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition-all duration-200 shadow-sm hover:shadow-md dark:shadow-gray-900/20 dark:hover:shadow-gray-900/40"
+                  className="inline-flex items-center px-4 py-2.5 bg-muted text-foreground/90 rounded-lg font-semibold text-sm hover:bg-muted transition-all duration-200 shadow-sm hover:shadow-md  "
                 >
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Retour
@@ -416,9 +416,9 @@ export default function RecipientInfoStep({ initialData, onContinue, onBack }: R
                   onClick={handleSubmit}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className={`inline-flex items-center justify-center px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 shadow-lg hover:shadow-xl dark:shadow-gray-900/30 dark:hover:shadow-gray-900/50
+                  className={`inline-flex items-center justify-center px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-200 shadow-lg hover:shadow-xl dark:shadow-orange-900/20 dark:hover:shadow-orange-900/30
                     ${isSubmitting
-                      ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                      ? 'bg-muted-foreground/50 cursor-not-allowed'
                       : 'bg-orange-600 dark:bg-orange-600 hover:bg-orange-700 dark:hover:bg-orange-500 active:bg-orange-800 dark:active:bg-orange-700'} 
                     text-white transform hover:-translate-y-0.5`}
                 >

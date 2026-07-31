@@ -162,7 +162,7 @@ export default function FloatingChatWidget() {
   }
 
   const renderContactList = () => (
-    <div className={`flex flex-col h-full bg-white ${isExpanded ? 'w-80 border-r border-gray-200 shrink-0' : 'w-full'}`}>
+    <div className={`flex flex-col h-full bg-card ${isExpanded ? 'w-80 border-r border-border shrink-0' : 'w-full'}`}>
       <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-4 text-white flex items-center justify-between shrink-0 cursor-move">
         <h3 className="font-semibold">Messages</h3>
         <div className="flex items-center gap-1">
@@ -177,25 +177,25 @@ export default function FloatingChatWidget() {
       
       <div className="p-3 shrink-0">
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Rechercher..." 
-            className="pl-9 bg-gray-50 border-transparent focus-visible:ring-orange-500 rounded-xl text-sm h-10"
+            className="pl-9 bg-muted border-transparent focus-visible:ring-orange-500 rounded-xl text-sm h-10"
           />
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
         {filteredContacts.length === 0 ? (
-          <div className="text-center p-6 text-gray-500 text-sm">Aucun contact trouvé</div>
+          <div className="text-center p-6 text-muted-foreground text-sm">Aucun contact trouvé</div>
         ) : (
           filteredContacts.map(contact => (
             <div 
               key={contact.id}
               onClick={() => selectContact(contact.id)}
-              className={`p-3 flex items-center gap-3 cursor-pointer hover:bg-orange-50 transition-colors border-b border-gray-50 ${activeContactId === contact.id ? 'bg-orange-50/50' : ''}`}
+              className={`p-3 flex items-center gap-3 cursor-pointer hover:bg-primary/10 transition-colors border-b border-gray-50 ${activeContactId === contact.id ? 'bg-primary/10/50' : ''}`}
             >
               <div className="relative shrink-0">
                 <div className="w-12 h-12 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full flex items-center justify-center border border-orange-200">
@@ -209,10 +209,10 @@ export default function FloatingChatWidget() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-1">
-                  <h4 className="font-semibold text-gray-900 text-sm truncate">{contact.name}</h4>
-                  <span className="text-[10px] text-gray-500 shrink-0">{contact.time}</span>
+                  <h4 className="font-semibold text-foreground text-sm truncate">{contact.name}</h4>
+                  <span className="text-[10px] text-muted-foreground shrink-0">{contact.time}</span>
                 </div>
-                <p className="text-xs text-gray-500 truncate">{contact.lastMessage}</p>
+                <p className="text-xs text-muted-foreground truncate">{contact.lastMessage}</p>
               </div>
             </div>
           ))
@@ -224,7 +224,7 @@ export default function FloatingChatWidget() {
   const renderChatView = () => {
     if (!activeContact) {
       return (
-        <div className="flex-1 flex flex-col items-center justify-center bg-gray-50/50 text-gray-400">
+        <div className="flex-1 flex flex-col items-center justify-center bg-muted/50 text-muted-foreground">
           <div className="w-20 h-20 bg-orange-100 rounded-full flex items-center justify-center mb-4">
             <MessageSquare className="w-10 h-10 text-orange-400" />
           </div>
@@ -234,12 +234,12 @@ export default function FloatingChatWidget() {
     }
 
     return (
-      <div className="flex flex-col h-full flex-1 bg-gray-50 relative">
+      <div className="flex flex-col h-full flex-1 bg-muted relative">
         {/* Chat Header */}
-        <div className={`bg-white p-3 md:p-4 flex items-center justify-between border-b border-gray-200 shrink-0 shadow-sm z-10 ${!isExpanded ? 'cursor-move' : ''}`}>
+        <div className={`bg-card p-3 md:p-4 flex items-center justify-between border-b border-border shrink-0 shadow-sm z-10 ${!isExpanded ? 'cursor-move' : ''}`}>
           <div className="flex items-center gap-2">
             {!isExpanded && (
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:bg-orange-50 hover:text-orange-600 mr-1" onClick={() => setActiveContactId(null)}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-primary/10 hover:text-orange-600 mr-1" onClick={() => setActiveContactId(null)}>
                 <ChevronLeft className="w-5 h-5" />
               </Button>
             )}
@@ -247,16 +247,16 @@ export default function FloatingChatWidget() {
               <User className="w-5 h-5 text-orange-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900 text-sm md:text-base">{activeContact.name}</h3>
-              <p className="text-[10px] md:text-xs text-gray-500">{activeContact.role}</p>
+              <h3 className="font-semibold text-foreground text-sm md:text-base">{activeContact.name}</h3>
+              <p className="text-[10px] md:text-xs text-muted-foreground">{activeContact.role}</p>
             </div>
           </div>
           {!isExpanded && (
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:bg-orange-50 hover:text-orange-600" onClick={toggleExpand}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-primary/10 hover:text-orange-600" onClick={toggleExpand}>
                 <Maximize2 className="w-4 h-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:bg-orange-50 hover:text-orange-600" onClick={toggleChat}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-primary/10 hover:text-orange-600" onClick={toggleChat}>
                 <X className="w-5 h-5" />
               </Button>
             </div>
@@ -277,12 +277,12 @@ export default function FloatingChatWidget() {
                 className={`px-4 py-2.5 rounded-2xl shadow-sm ${
                   msg.sender === 'user' 
                     ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-tr-none' 
-                    : 'bg-white text-gray-800 border border-gray-100 rounded-tl-none'
+                    : 'bg-card text-foreground border border-border rounded-tl-none'
                 }`}
               >
                 <p className="text-sm leading-relaxed">{msg.text}</p>
               </div>
-              <span className="text-[10px] text-gray-400 mt-1 px-1 font-medium">{msg.timestamp}</span>
+              <span className="text-[10px] text-muted-foreground mt-1 px-1 font-medium">{msg.timestamp}</span>
             </div>
           ))}
         </div>
@@ -290,13 +290,13 @@ export default function FloatingChatWidget() {
         {/* Chat Input */}
         <form 
           onSubmit={handleSendMessage}
-          className="p-3 md:p-4 bg-white border-t border-gray-200 flex items-center gap-2 shrink-0 z-10"
+          className="p-3 md:p-4 bg-card border-t border-border flex items-center gap-2 shrink-0 z-10"
         >
           <Input 
             value={messageInput}
             onChange={(e) => setMessageInput(e.target.value)}
             placeholder="Écrivez un message..."
-            className="flex-1 bg-gray-50 border-gray-200 focus-visible:ring-orange-500 rounded-full px-4 h-11"
+            className="flex-1 bg-muted border-border focus-visible:ring-orange-500 rounded-full px-4 h-11"
           />
           <Button 
             type="submit"
@@ -382,7 +382,7 @@ export default function FloatingChatWidget() {
             }}
             exit={{ opacity: 0, y: 50, scale: 0.9 }}
             transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }}
-            className={`pointer-events-auto bg-white shadow-2xl overflow-hidden flex ${isExpanded ? 'rounded-none' : 'rounded-2xl border border-gray-200'}`}
+            className={`pointer-events-auto bg-card shadow-2xl overflow-hidden flex ${isExpanded ? 'rounded-none' : 'rounded-2xl border border-border'}`}
             style={{ 
               ...(isExpanded ? { position: 'fixed', inset: 0 } : {}),
               touchAction: "none"

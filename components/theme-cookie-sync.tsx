@@ -4,14 +4,13 @@ import { useEffect } from 'react';
 import { useTheme } from 'next-themes';
 
 export default function ThemeCookieSync() {
-  const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
 
   useEffect(() => {
-    if (!theme) return;
-    // set cookie for 1 year
+    if (!resolvedTheme) return;
     const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
-    document.cookie = `theme=${theme}; path=/; expires=${expires}; SameSite=Lax`;
-  }, [theme]);
+    document.cookie = `theme=${resolvedTheme}; path=/; expires=${expires}; SameSite=Lax`;
+  }, [resolvedTheme]);
 
   return null;
 }

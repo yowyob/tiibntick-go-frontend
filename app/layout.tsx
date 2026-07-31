@@ -52,7 +52,7 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" suppressHydrationWarning className={`${geist.variable} ${themeCookie === 'dark' ? 'dark' : 'light'}`} style={{ colorScheme: themeCookie as any }}>
+    <html lang="fr" suppressHydrationWarning className={`${geist.variable} ${themeCookie === 'dark' ? 'dark' : 'light'}`} style={{ colorScheme: themeCookie as any }}>
       <body className={`font-sans antialiased`} style={{ fontFamily: "var(--font-geist), sans-serif" }}>
         <ThemeProvider attribute="class">
           <AuthProvider>

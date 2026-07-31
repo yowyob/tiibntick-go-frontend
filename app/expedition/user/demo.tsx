@@ -61,7 +61,7 @@ export const ProcessingAnimation = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-orange-50 dark:bg-gray-900 px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4">
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -77,7 +77,7 @@ export const ProcessingAnimation = () => {
           </motion.div>
         </div>
 
-        <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">
+        <h2 className="text-2xl font-bold text-foreground mb-2">
           Traitement en cours
         </h2>
         <p className="text-orange-600 dark:text-orange-400 font-medium text-lg mb-8">
@@ -93,10 +93,10 @@ export const ProcessingAnimation = () => {
           transition={{ delay: 0.5 }}
           className="text-center mb-8"
         >
-          <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
+          <h3 className="text-xl font-semibold text-foreground/90 mb-2">
             Prochaines étapes après confirmation
           </h3>
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-muted-foreground">
             Suivez ces étapes simples pour finaliser votre expédition
           </p>
         </motion.div>
@@ -117,7 +117,7 @@ export const ProcessingAnimation = () => {
             >
               {/* Connecteur entre les étapes (masqué sur mobile) */}
               {index < steps.length - 1 && (
-                <div className="hidden md:block absolute top-12 -right-3 w-6 h-0.5 bg-gray-300 dark:bg-gray-600 z-0">
+                <div className="hidden md:block absolute top-12 -right-3 w-6 h-0.5 bg-muted z-0">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: "100%" }}
@@ -131,9 +131,9 @@ export const ProcessingAnimation = () => {
               )}
 
               {/* Carte de l'étape */}
-              <div className={`relative z-10 p-6 rounded-2xl border-2 ${getStepColor(step.color)} bg-white dark:bg-gray-800 shadow-lg transition-all duration-300 hover:shadow-xl hover:scale-105`}>
+              <div className={`relative z-10 p-6 rounded-2xl border-2 ${getStepColor(step.color)} bg-card shadow-lg transition-all duration-300 hover:shadow-xl hover:scale-105`}>
                 {/* Numéro de l'étape */}
-                <div className="absolute -top-3 -left-3 w-8 h-8 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 rounded-full flex items-center justify-center font-bold text-sm">
+                <div className="absolute -top-3 -left-3 w-8 h-8 bg-foreground text-background rounded-full flex items-center justify-center font-bold text-sm">
                   {step.id}
                 </div>
 
@@ -155,10 +155,10 @@ export const ProcessingAnimation = () => {
                 </motion.div>
 
                 {/* Contenu */}
-                <h4 className="font-bold text-gray-800 dark:text-gray-100 mb-2 text-center">
+                <h4 className="font-bold text-foreground mb-2 text-center">
                   {step.title}
                 </h4>
-                <p className="text-sm text-gray-600 dark:text-gray-300 text-center leading-relaxed">
+                <p className="text-sm text-muted-foreground text-center leading-relaxed">
                   {step.description}
                 </p>
               </div>
@@ -171,12 +171,12 @@ export const ProcessingAnimation = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 2.5 }}
-          className="text-center mt-8 p-4 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700"
+          className="text-center mt-8 p-4 bg-card rounded-2xl shadow-lg border border-border"
         >
-          <p className="text-gray-700 dark:text-gray-300 font-medium">
+          <p className="text-foreground/90 font-medium">
             ✨ Votre colis sera prêt pour l&apos;expédition une fois ces étapes terminées !
           </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Notre équipe vous accompagne à chaque étape du processus
           </p>
         </motion.div>

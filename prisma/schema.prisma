@@ -30,6 +30,7 @@ model User {
   subscriptions   Subscription[]
   missions        Mission[]
   wallet          Wallet?
+  chatMessages    ChatMessage[]
 }
 
 model Announcement {
@@ -38,7 +39,11 @@ model Announcement {
   title               String
   description         String   @default("")
   status              String   @default("PUBLISHED") // PUBLISHED, ASSIGNED, CANCELLED, DRAFT
-  amount              Float    @default(0)
+  /// GO = prix fixe payé par le client | FREELANCER = devis / offres livreurs
+  platform            String   @default("GO") // GO | FREELANCER
+  /// FIXED = montant connu à la publication | QUOTE = montant via offres
+  pricingMode         String   @default("FIXED") // FIXED | QUOTE
+  amount              Float?   // null tant qu'aucune offre n'est acceptée (QUOTE)
   recipientFirstName  String   @default("")
   recipientLastName   String   @default("")
   recipientEmail      String   @default("")
@@ -54,11 +59,15 @@ model Announcement {
   duration            Float?
   transportMethod     String   @default("driving")
   paymentMethod       String   @default("CASH")
+  /// Statut opérationnel de livraison (après assignation)
+  deliveryStatus      String   @default("PENDING") // PENDING, PICKED_UP, IN_TRANSIT, DELIVERED, CANCELLED
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  client              User         @relation(fields: [clientId], references: [id])
+  client              User           @relation(fields: [clientId], references: [id])
   subscriptions       Subscription[]
+  chatMessages        ChatMessage[]
+  ratings             Rating[]
   assignedDeliveryPersonId String?
 }
 
@@ -66,13 +75,41 @@ model Subscription {
   id                String       @id @default(cuid())
   announcementId    String
   deliveryPersonId  String
-  status            String       @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  status            String       @default("PENDING") // PENDING, ACCEPTED, REJECTED, NEGOTIATING
+  /// Offre de prix (Freelancer / QUOTE) — null pour Go (intérêt seul)
+  proposedAmount    Float?
+  message           String       @default("")
+  /// Prix final après marchandage (si différent de proposedAmount)
+  finalAmount       Float?
   createdAt         DateTime     @default(now())
 
   announcement      Announcement @relation(fields: [announcementId], references: [id])
   deliveryPerson    User         @relation(fields: [deliveryPersonId], references: [id])
 
   @@unique([announcementId, deliveryPersonId])
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  announcementId String
+  senderId       String
+  content        String
+  createdAt      DateTime @default(now())
+
+  announcement   Announcement @relation(fields: [announcementId], references: [id])
+  sender         User         @relation(fields: [senderId], references: [id])
+}
+
+model Rating {
+  id             String   @id @default(cuid())
+  announcementId String
+  role           String   // client | livreur
+  rating         Int
+  comment        String   @default("")
+  tags           String   @default("[]") // JSON array
+  createdAt      DateTime @default(now())
+
+  announcement   Announcement @relation(fields: [announcementId], references: [id])
 }
 
 model Mission {

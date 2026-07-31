@@ -1,8 +1,6 @@
 import apiClient from '@/lib/axios';
 
-// Use relative path to leverage Next.js rewrites (see next.config.mjs)
-// This allows the frontend to be accessed from other devices (like a phone)
-// while correctly proxying requests to the backend (e.g. localhost:8081).
+// Paths relatifs → /api/core-gateway/api/clients… → TiiBnTick Core (gofp)
 const API_URL = '/api/clients';
 
 export interface ClientDTO {

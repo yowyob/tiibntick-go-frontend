@@ -1,38 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-
-function formatAnnouncement(a: any, assignedPerson?: any) {
-  return {
-    id: a.id,
-    clientId: a.clientId,
-    title: a.title,
-    description: a.description,
-    status: a.status,
-    createdAt: a.createdAt.toISOString(),
-    updatedAt: a.updatedAt.toISOString(),
-    recipientFirstName: a.recipientFirstName,
-    recipientLastName: a.recipientLastName,
-    recipientEmail: a.recipientEmail,
-    recipientPhone: a.recipientPhone,
-    shipperFirstName: a.shipperFirstName,
-    shipperLastName: a.shipperLastName,
-    shipperEmail: a.shipperEmail,
-    shipperPhone: a.shipperPhone,
-    amount: a.amount,
-    pickupAddress: typeof a.pickupAddress === 'string' ? JSON.parse(a.pickupAddress) : a.pickupAddress,
-    deliveryAddress: typeof a.deliveryAddress === 'string' ? JSON.parse(a.deliveryAddress) : a.deliveryAddress,
-    packet: typeof a.packet === 'string' ? JSON.parse(a.packet) : a.packet,
-    distance: a.distance,
-    duration: a.duration,
-    transportMethod: a.transportMethod,
-    paymentMethod: a.paymentMethod,
-    assignedDeliveryPersonId: a.assignedDeliveryPersonId ?? undefined,
-    assignedDeliveryPersonFirstName: assignedPerson?.firstName,
-    assignedDeliveryPersonLastName: assignedPerson?.lastName,
-    assignedDeliveryPersonEmail: assignedPerson?.email,
-    assignedDeliveryPersonPhone: assignedPerson?.phone,
-  }
-}
+import { formatAnnouncement } from '@/lib/announcement-mapper'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -62,7 +30,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (body.title !== undefined) data.title = body.title
   if (body.description !== undefined) data.description = body.description
   if (body.status !== undefined) data.status = body.status
+  if (body.platform !== undefined) data.platform = body.platform
+  if (body.pricingMode !== undefined) data.pricingMode = body.pricingMode
   if (body.amount !== undefined) data.amount = body.amount
+  if (body.deliveryStatus !== undefined) data.deliveryStatus = body.deliveryStatus
   if (body.recipientFirstName !== undefined) data.recipientFirstName = body.recipientFirstName
   if (body.recipientLastName !== undefined) data.recipientLastName = body.recipientLastName
   if (body.recipientEmail !== undefined) data.recipientEmail = body.recipientEmail
@@ -95,9 +66,30 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(formatAnnouncement(announcement, assignedPerson))
 }
 
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const body = await request.json()
+
+  const allowedStatuses = ['PENDING', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED']
+  if (body.deliveryStatus && !allowedStatuses.includes(body.deliveryStatus)) {
+    return NextResponse.json({ message: 'Invalid deliveryStatus' }, { status: 400 })
+  }
+
+  const data: any = {}
+  if (body.deliveryStatus !== undefined) data.deliveryStatus = body.deliveryStatus
+  if (body.status !== undefined) data.status = body.status
+  if (body.amount !== undefined) data.amount = body.amount
+
+  const announcement = await db.announcement.update({ where: { id }, data })
+
+  return NextResponse.json(formatAnnouncement(announcement))
+}
+
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
 
+  await db.chatMessage.deleteMany({ where: { announcementId: id } })
+  await db.rating.deleteMany({ where: { announcementId: id } })
   await db.subscription.deleteMany({ where: { announcementId: id } })
   await db.announcement.delete({ where: { id } })
 

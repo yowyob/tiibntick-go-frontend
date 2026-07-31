@@ -153,7 +153,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
       phone: allData.senderPhone,
     };
     localStorage.setItem('registration_prefill', JSON.stringify(prefillData));
-    router.push('/register');
+    router.push('/inscription');
   };
 
   const generateBordereauPDF = async () => {
@@ -215,6 +215,9 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
         transportMethod: Array.isArray(allData.transportMethod) ? allData.transportMethod.join(',') : allData.transportMethod,
         distance: allData.distanceKm,
         duration: allData.durationMinutes,
+        platform: 'GO',
+        pricingMode: 'FIXED',
+        autoPublish: true,
 
         pickupAddress: {
           street: allData.senderAddress || "Adresse non précisée",
@@ -323,7 +326,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
             className="flex items-center justify-center p-4"
           >
             <div className="max-w-md w-full text-center space-y-6">
-              <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl border border-orange-100 dark:border-orange-800">
+              <div className="bg-card rounded-3xl p-8 shadow-xl border border-orange-100 dark:border-orange-800">
                 <motion.div
                   animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
                   transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
@@ -331,11 +334,11 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                   <CheckCircleIcon className="w-24 h-24 text-green-500 mx-auto drop-shadow-lg" />
                 </motion.div>
 
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-4 mb-2">Expédition confirmée !</h2>
-                <p className="text-gray-600 dark:text-gray-300 mb-6">Votre colis a été enregistré.</p>
+                <h2 className="text-2xl font-bold text-foreground mt-4 mb-2">Expédition confirmée !</h2>
+                <p className="text-muted-foreground mb-6">Votre colis a été enregistré.</p>
 
-                <div className="bg-orange-50 dark:bg-orange-900/30 rounded-2xl p-4 mb-6 border border-orange-200 dark:border-orange-700">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-1 uppercase tracking-wide font-semibold">Numéro de suivi</p>
+                <div className="bg-primary/10 dark:bg-orange-900/30 rounded-2xl p-4 mb-6 border border-orange-200 dark:border-orange-700">
+                  <p className="text-sm text-muted-foreground mb-1 uppercase tracking-wide font-semibold">Numéro de suivi</p>
                   <p className="text-3xl font-black text-orange-600 dark:text-orange-400 font-mono tracking-wider">{trackingNumber}</p>
                   <button
                     onClick={() => {
@@ -374,10 +377,10 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
             <div className="max-w-7xl mx-auto">
               {/* En-tête */}
               <motion.div variants={itemVariants} className="mb-8">
-                <h1 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                <h1 className="text-3xl lg:text-4xl font-bold text-foreground mb-2">
                   Finaliser votre expédition
                 </h1>
-                <p className="text-gray-600 dark:text-gray-300">Choisissez votre mode de paiement et confirmez votre envoi</p>
+                <p className="text-muted-foreground">Choisissez votre mode de paiement et confirmez votre envoi</p>
               </motion.div>
 
               <div className="grid lg:grid-cols-3 gap-8">
@@ -385,8 +388,8 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                 <motion.div variants={itemVariants} className="lg:col-span-2 space-y-6">
 
                   {/* Méthodes de paiement */}
-                  <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 lg:p-8 shadow-lg transition-colors duration-300">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6 flex items-center gap-3">
+                  <div className="bg-card rounded-3xl p-6 lg:p-8 shadow-lg transition-colors duration-300">
+                    <h2 className="text-xl font-bold text-foreground mb-6 flex items-center gap-3">
                       <CreditCardIcon className="w-6 h-6 text-orange-600 dark:text-orange-400" />
                       Mode de paiement
                     </h2>
@@ -434,15 +437,15 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                           transition={{ duration: 0.3 }}
                           className="overflow-hidden"
                         >
-                          <div className="mt-6 p-6 bg-orange-50 dark:bg-orange-900/20 rounded-2xl border-2 border-orange-200 dark:border-orange-800">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
+                          <div className="mt-6 p-6 bg-primary/10 dark:bg-orange-900/20 rounded-2xl border-2 border-orange-200 dark:border-orange-800">
+                            <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                               <PhoneIcon className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                               Informations de paiement mobile
                             </h3>
 
                             {/* Sélection de l'opérateur */}
                             <div className="mb-4">
-                              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                              <label className="block text-sm font-medium text-foreground/90 mb-2">
                                 Opérateur mobile
                               </label>
                               <div className="grid grid-cols-2 gap-3">
@@ -451,7 +454,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                                   onClick={() => setMobileOperator('orange')}
                                   className={`p-3 rounded-xl border-2 font-medium transition-all ${mobileOperator === 'orange'
                                     ? 'border-orange-500 bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300'
-                                    : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                                    : 'border-border hover:border-border hover:border-muted-foreground/40 bg-card text-foreground/90'
                                     }`}
                                 >
                                   Orange Money
@@ -461,7 +464,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                                   onClick={() => setMobileOperator('mtn')}
                                   className={`p-3 rounded-xl border-2 font-medium transition-all ${mobileOperator === 'mtn'
                                     ? 'border-yellow-500 bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300'
-                                    : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                                    : 'border-border hover:border-border hover:border-muted-foreground/40 bg-card text-foreground/90'
                                     }`}
                                 >
                                   MTN Mobile Money
@@ -471,7 +474,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
 
                             {/* Numéro de téléphone */}
                             <div>
-                              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                              <label className="block text-sm font-medium text-foreground/90 mb-2">
                                 Numéro de téléphone
                               </label>
                               <input
@@ -479,11 +482,11 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                                 value={mobilePhone}
                                 onChange={(e) => setMobilePhone(e.target.value)}
                                 placeholder="6XXXXXXXX ou +237 6XXXXXXXX"
-                                className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none transition-colors bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 ${mobilePhone && validateMobilePhone(mobilePhone)
+                                className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none transition-colors bg-card text-foreground ${mobilePhone && validateMobilePhone(mobilePhone)
                                   ? 'border-green-300 dark:border-green-600 focus:border-green-500 dark:focus:border-green-400'
                                   : mobilePhone && !validateMobilePhone(mobilePhone)
                                     ? 'border-red-300 dark:border-red-600 focus:border-red-500 dark:focus:border-red-400'
-                                    : 'border-gray-300 dark:border-gray-600 focus:border-orange-500 dark:focus:border-orange-400'
+                                    : 'border-border focus:border-orange-500 dark:focus:border-orange-400'
                                   }`}
                               />
                               {mobilePhone && !validateMobilePhone(mobilePhone) && (
@@ -493,7 +496,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                               )}
                             </div>
 
-                            <div className="mt-4 p-3 bg-orange-50 dark:bg-orange-950/30 rounded-xl">
+                            <div className="mt-4 p-3 bg-primary/10 dark:bg-orange-950/30 rounded-xl">
                               <p className="text-sm text-orange-700 dark:text-orange-300">
                                 <strong>Note :</strong> Vous recevrez un SMS de confirmation pour valider le paiement.
                               </p>
@@ -505,8 +508,8 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                   </div>
 
                   {/* Détails de l'expédition */}
-                  <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 lg:p-8 shadow-lg transition-colors duration-300">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6 flex items-center gap-3">
+                  <div className="bg-card rounded-3xl p-6 lg:p-8 shadow-lg transition-colors duration-300">
+                    <h3 className="text-xl font-bold text-foreground mb-6 flex items-center gap-3">
                       <DocumentTextIcon className="w-6 h-6 text-orange-600 dark:text-orange-400" />
                       Détails de l'expédition
                     </h3>
@@ -514,41 +517,41 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                     <div className="grid md:grid-cols-2 gap-6">
                       <div className="space-y-4">
                         <div>
-                          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Expéditeur</p>
-                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                          <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Expéditeur</p>
+                          <p className="text-lg font-semibold text-foreground">
                             {allData.senderFirstName} {allData.senderLastName}
                           </p>
-                          <p className="text-gray-600 dark:text-gray-300">{allData.senderPhone}</p>
+                          <p className="text-muted-foreground">{allData.senderPhone}</p>
                         </div>
 
                         <div>
-                          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Départ</p>
-                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{allData.departurePointName}</p>
+                          <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Départ</p>
+                          <p className="text-lg font-semibold text-foreground">{allData.departurePointName}</p>
                         </div>
                       </div>
 
                       <div className="space-y-4">
                         <div>
-                          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Destinataire</p>
-                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{allData.recipientFirstName} {allData.recipientLastName}</p>
-                          <p className="text-gray-600 dark:text-gray-300">{allData.recipientPhone}</p>
+                          <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Destinataire</p>
+                          <p className="text-lg font-semibold text-foreground">{allData.recipientFirstName} {allData.recipientLastName}</p>
+                          <p className="text-muted-foreground">{allData.recipientPhone}</p>
                         </div>
 
                         <div>
-                          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Arrivée</p>
-                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{allData.arrivalPointName}</p>
+                          <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Arrivée</p>
+                          <p className="text-lg font-semibold text-foreground">{allData.arrivalPointName}</p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <div className="mt-6 pt-6 border-t border-border">
                       <div className="flex flex-wrap gap-4">
-                        <div className="flex items-center gap-2 bg-orange-50 dark:bg-orange-900/30 px-3 py-2 rounded-xl">
+                        <div className="flex items-center gap-2 bg-primary/10 dark:bg-orange-900/30 px-3 py-2 rounded-xl">
                           <span className="w-2 h-2 bg-orange-400 rounded-full"></span>
-                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{allData.designation}</span>
+                          <span className="text-sm font-medium text-foreground/90">{allData.designation}</span>
                         </div>
-                        <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-700 px-3 py-2 rounded-xl">
-                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{allData.weight} kg</span>
+                        <div className="flex items-center gap-2 bg-muted px-3 py-2 rounded-xl">
+                          <span className="text-sm font-medium text-foreground/90">{allData.weight} kg</span>
                         </div>
                         {allData.isFragile && (
                           <div className="flex items-center gap-2 bg-red-50 dark:bg-red-900/30 px-3 py-2 rounded-xl">
@@ -556,12 +559,12 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                           </div>
                         )}
                         {allData.isPerishable && (
-                          <div className="flex items-center gap-2 bg-orange-50 dark:bg-orange-950/30 px-3 py-2 rounded-xl">
+                          <div className="flex items-center gap-2 bg-primary/10 dark:bg-orange-950/30 px-3 py-2 rounded-xl">
                             <span className="text-sm font-medium text-orange-700 dark:text-orange-400">Périssable</span>
                           </div>
                         )}
-                        <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-700 px-3 py-2 rounded-xl">
-                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{allData.distanceKm} km parcourus</span>
+                        <div className="flex items-center gap-2 bg-muted px-3 py-2 rounded-xl">
+                          <span className="text-sm font-medium text-foreground/90">{allData.distanceKm} km parcourus</span>
                         </div>
                       </div>
                     </div>
@@ -570,8 +573,8 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
 
                 {/* Sidebar - Résumé de la commande */}
                 <motion.div variants={itemVariants} className="lg:sticky lg:top-8 h-fit">
-                  <div className="bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-lg border-2 border-orange-100 dark:border-orange-800 transition-colors duration-300">
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">Résumé de la commande</h3>
+                  <div className="bg-card rounded-3xl p-6 shadow-lg border-2 border-orange-100 dark:border-orange-800 transition-colors duration-300">
+                    <h3 className="text-xl font-bold text-foreground mb-6">Résumé de la commande</h3>
 
                     <div className="space-y-4 mb-6">
                       <SummaryLine label="Coût de base" value={allData.basePrice} />
@@ -581,23 +584,23 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
                       )}
                     </div>
 
-                    <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mb-6">
+                    <div className="border-t border-border pt-4 mb-6">
                       <div className="flex justify-between items-center">
-                        <span className="text-lg font-bold text-gray-900 dark:text-gray-100">TOTAL</span>
+                        <span className="text-lg font-bold text-foreground">TOTAL</span>
                         <div className="text-right">
                           <span className="text-3xl font-black text-orange-600 dark:text-orange-400">{totalPrice.toLocaleString()}</span>
-                          <span className="text-lg font-semibold text-gray-600 dark:text-gray-400 ml-1">FCFA</span>
+                          <span className="text-lg font-semibold text-muted-foreground ml-1">FCFA</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Informations sur la livraison */}
-                    <div className="bg-orange-50 dark:bg-orange-900/20 rounded-2xl p-4">
+                    <div className="bg-primary/10 dark:bg-orange-900/20 rounded-2xl p-4">
                       <div className="flex items-center gap-3 mb-2">
                         <ClockIcon className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                        <span className="font-semibold text-gray-900 dark:text-gray-100">Temps de livraison</span>
+                        <span className="font-semibold text-foreground">Temps de livraison</span>
                       </div>
-                      <p className="text-sm text-gray-600 dark:text-gray-300">
+                      <p className="text-sm text-muted-foreground">
                         {allData.durationMinutes && allData.durationMinutes > 0 ? (
                           `Temps de trajet estimé : ${allData.durationMinutes} min`
                         ) : (
@@ -616,7 +619,7 @@ export default function PaymentStep({ allData, onBack, onPaymentFinalized, curre
               >
                 <button
                   onClick={onBack}
-                  className="flex items-center gap-2 px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-2xl font-semibold transition-colors order-2 sm:order-1"
+                  className="flex items-center gap-2 px-6 py-3 bg-muted hover:bg-muted text-foreground/90 rounded-2xl font-semibold transition-colors order-2 sm:order-1"
                 >
                   <ArrowLeftIcon className="w-5 h-5" />
                   Retour
@@ -645,8 +648,8 @@ const PaymentOption = ({ id, label, description, icon: Icon, fee, selected, setS
     whileTap={{ scale: 0.98 }}
     onClick={() => setSelected(id)}
     className={`relative p-6 border-2 rounded-2xl cursor-pointer transition-all ${selected === id
-      ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 shadow-lg'
-      : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 hover:border-orange-200 dark:hover:border-orange-700 hover:shadow-md'
+      ? 'border-orange-500 bg-primary/10 dark:bg-orange-900/20 shadow-lg'
+      : 'border-border bg-card hover:border-orange-200 dark:hover:border-orange-700 hover:shadow-md'
       }`}
   >
     {badge && selected === id && (
@@ -659,14 +662,14 @@ const PaymentOption = ({ id, label, description, icon: Icon, fee, selected, setS
       <div className="flex items-start gap-4">
         <div className={`p-3 rounded-xl ${selected === id
           ? 'bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400'
-          : 'bg-gray-100 dark:bg-gray-600 text-gray-600 dark:text-gray-300'
+          : 'bg-muted text-muted-foreground'
           }`}>
           <Icon className="w-6 h-6" />
         </div>
 
         <div className="flex-1">
-          <h4 className="font-bold text-gray-900 dark:text-gray-100 text-lg mb-1">{label}</h4>
-          <p className="text-gray-600 dark:text-gray-300 text-sm mb-2">{description}</p>
+          <h4 className="font-bold text-foreground text-lg mb-1">{label}</h4>
+          <p className="text-muted-foreground text-sm mb-2">{description}</p>
           {fee > 0 && (
             <p className="text-orange-600 dark:text-orange-400 text-sm font-semibold">
               Frais: +{fee} FCFA
@@ -677,7 +680,7 @@ const PaymentOption = ({ id, label, description, icon: Icon, fee, selected, setS
 
       <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${selected === id
         ? 'border-orange-500 bg-orange-500'
-        : 'border-gray-300 dark:border-gray-500'
+        : 'border-border'
         }`}>
         {selected === id && (
           <motion.div
@@ -695,7 +698,7 @@ const PaymentOption = ({ id, label, description, icon: Icon, fee, selected, setS
 
 const SummaryLine = ({ label, value }: { label: string; value: number }) => (
   <div className="flex justify-between text-sm">
-    <span className="text-gray-600 dark:text-gray-400">{label}</span>
-    <span className="font-semibold text-gray-900 dark:text-gray-100">{value.toLocaleString()} FCFA</span>
+    <span className="text-muted-foreground">{label}</span>
+    <span className="font-semibold text-foreground">{value.toLocaleString()} FCFA</span>
   </div>
 );

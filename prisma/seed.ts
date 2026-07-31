@@ -6,6 +6,8 @@ async function main() {
   // Clean existing data
   await prisma.transaction.deleteMany()
   await prisma.wallet.deleteMany()
+  await prisma.chatMessage.deleteMany()
+  await prisma.rating.deleteMany()
   await prisma.subscription.deleteMany()
   await prisma.announcement.deleteMany()
   await prisma.user.deleteMany()
@@ -84,6 +86,8 @@ async function main() {
       title: 'Livraison Colis Douala - Bonapriso',
       description: 'Colis moyen contenant des vêtements à livrer de Bonapriso à Makepé',
       status: 'PUBLISHED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 2500,
       recipientFirstName: 'Aminata',
       recipientLastName: 'Touré',
@@ -106,6 +110,8 @@ async function main() {
       title: 'Documents urgents Plateau - Akwa',
       description: 'Enveloppe contenant des documents légaux à remettre en main propre',
       status: 'PUBLISHED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 1500,
       recipientFirstName: 'Ibrahim',
       recipientLastName: 'Koné',
@@ -128,6 +134,8 @@ async function main() {
       title: 'Repas à domicile Deido - Bépanda',
       description: 'Commande de plats camerounais à livrer chauds',
       status: 'PUBLISHED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 1800,
       recipientFirstName: 'Fatou',
       recipientLastName: 'Diallo',
@@ -150,6 +158,8 @@ async function main() {
       title: 'Courses alimentaires Marché Central',
       description: 'Plusieurs sacs de courses à rapporter du marché central',
       status: 'PUBLISHED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 3000,
       recipientFirstName: 'Paul',
       recipientLastName: 'Kouamé',
@@ -172,6 +182,8 @@ async function main() {
       title: 'Colis fragile - Électronique',
       description: 'Appareil électronique emballé avec précaution, manipulation délicate requise',
       status: 'PUBLISHED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 4500,
       recipientFirstName: 'Jean',
       recipientLastName: 'Ngassa',
@@ -188,7 +200,31 @@ async function main() {
       duration: 22,
       transportMethod: 'driving',
       paymentMethod: 'MOBILE_MONEY',
-    }
+    },
+    {
+      clientId: client.id,
+      title: 'Demande de devis — Colis Yaoundé',
+      description: 'Besoin de livraison Bastos → Mvan. Combien cela coûte ?',
+      status: 'PUBLISHED',
+      platform: 'FREELANCER',
+      pricingMode: 'QUOTE',
+      amount: null,
+      recipientFirstName: 'Marie',
+      recipientLastName: 'Biya',
+      recipientEmail: 'marie@email.com',
+      recipientPhone: '+237 677 001 002',
+      shipperFirstName: 'Kouassi',
+      shipperLastName: 'Mariam',
+      shipperEmail: 'client@tiibntick.com',
+      shipperPhone: '+237 6YY YYY YYY',
+      pickupAddress: JSON.stringify({ street: 'Rue Bastos', city: 'Yaoundé', district: 'Bastos', country: 'Cameroun', description: '', type: 'HOME', latitude: 3.8667, longitude: 11.5167 }),
+      deliveryAddress: JSON.stringify({ street: 'Carrefour Mvan', city: 'Yaoundé', district: 'Mvan', country: 'Cameroun', description: '', type: 'HOME', latitude: 3.85, longitude: 11.51 }),
+      packet: JSON.stringify({ width: 30, length: 40, fragile: false, description: 'Carton moyen', photoPacket: '', isPerishable: false, thickness: 20, designation: 'Colis' }),
+      distance: 4.2,
+      duration: 18,
+      transportMethod: 'bike',
+      paymentMethod: 'PENDING_QUOTE',
+    },
   ]
 
   for (const ann of announcements) {
@@ -202,7 +238,10 @@ async function main() {
       title: 'Livraison médicale urgente',
       description: 'Médicaments à livrer en urgence à une clinique',
       status: 'ASSIGNED',
+      platform: 'GO',
+      pricingMode: 'FIXED',
       amount: 2000,
+      deliveryStatus: 'IN_TRANSIT',
       recipientFirstName: 'Dr.',
       recipientLastName: 'Tchinda',
       recipientEmail: 'tchinda@clinique.com',

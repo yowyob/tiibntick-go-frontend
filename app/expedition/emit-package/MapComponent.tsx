@@ -90,7 +90,7 @@ export default function MapComponent({ onMapReady, initialCenter = [5.33, -4.03]
 
       <div className="flex gap-2">
         <button onClick={handleRoute} className="px-4 py-2 bg-green-600 text-white rounded">Tracer itinéraire</button>
-        <button onClick={() => { setMarkers([]); setRoute(null); }} className="px-4 py-2 bg-gray-200 rounded">Réinitialiser</button>
+        <button onClick={() => { setMarkers([]); setRoute(null); }} className="px-4 py-2 bg-muted rounded">Réinitialiser</button>
       </div>
 
       <MapLeaflet center={center} zoom={initialZoom} markers={markers} route={route} />

@@ -52,28 +52,28 @@ const OptionCard = ({ title, subtitle, icon, additionalCost, isSelected, onClick
   <div
     onClick={onClick}
     className={`relative p-3 border-2 rounded-xl cursor-pointer transition-all hover:scale-105 ${isSelected
-      ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-400 shadow-lg'
-      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-orange-300 dark:hover:border-orange-500 hover:shadow-md'
+      ? 'border-orange-500 bg-primary/10 dark:bg-orange-950/30 dark:border-orange-400 shadow-lg'
+      : 'border-border bg-card hover:border-orange-300 dark:hover:border-orange-500 hover:shadow-md'
       } ${compact ? 'text-center' : ''}`}
   >
     <div className={`flex ${compact ? 'flex-col' : 'items-center'} ${compact ? 'space-y-2' : 'space-x-3'}`}>
       <div className={`p-2 rounded-lg ${isSelected
         ? 'bg-orange-500 text-white'
-        : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+        : 'bg-muted text-muted-foreground'
         } ${compact ? 'mx-auto' : ''}`}>
         {icon}
       </div>
       <div className={compact ? 'text-center' : 'flex-1'}>
         <h4 className={`font-semibold text-sm ${isSelected
           ? 'text-orange-800 dark:text-orange-200'
-          : 'text-gray-800 dark:text-gray-200'
+          : 'text-foreground'
           }`}>
           {title}
         </h4>
         {subtitle && (
           <p className={`text-xs ${isSelected
             ? 'text-orange-600 dark:text-orange-300'
-            : 'text-gray-500 dark:text-gray-400'
+            : 'text-muted-foreground'
             }`}>
             {subtitle}
           </p>
@@ -84,7 +84,7 @@ const OptionCard = ({ title, subtitle, icon, additionalCost, isSelected, onClick
     {additionalCost && additionalCost > 0 && (
       <div className={`mt-2 text-xs font-medium ${isSelected
         ? 'text-orange-700 dark:text-orange-300'
-        : 'text-gray-600 dark:text-gray-400'
+        : 'text-muted-foreground'
         } ${compact ? 'text-center' : ''}`}>
         + {additionalCost.toLocaleString()} FCFA
       </div>
@@ -218,34 +218,34 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
   ];
 
   return (
-    <div className="max-w-7xl mx-auto p-4 min-h-screen bg-gray-50 dark:bg-transparent transition-colors">
+    <div className="max-w-7xl mx-auto p-4 min-h-screen bg-transparent transition-colors">
       <div className="text-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-1">Enregistrement du colis</h1>
-        <p className="text-gray-600 dark:text-gray-400 text-sm">Décrivez votre colis pour obtenir une estimation précise</p>
+        <h1 className="text-2xl font-bold text-foreground mb-1">Enregistrement du colis</h1>
+        <p className="text-muted-foreground text-sm">Décrivez votre colis pour obtenir une estimation précise</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
 
           {/* Photo du colis */}
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <div className="bg-card p-4 rounded-lg shadow-sm border border-border">
             <div className="flex items-center mb-3">
               <PhotoIcon className="w-4 h-4 text-orange-500 mr-2" />
-              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Photo du colis <span className="text-red-500">*</span></h3>
+              <h3 className="font-semibold text-foreground">Photo du colis <span className="text-red-500">*</span></h3>
             </div>
 
             {!packageData.photo ? (
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors"
+                className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-orange-400 dark:hover:border-orange-500 hover:bg-primary/10 dark:hover:bg-orange-950/20 transition-colors"
               >
-                <PhotoIcon className="w-8 h-8 text-gray-400 dark:text-gray-500 mx-auto mb-2" />
-                <p className="text-gray-600 dark:text-gray-300 font-medium text-sm">Cliquez pour ajouter une photo</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">PNG, JPG jusqu'à 5MB</p>
+                <PhotoIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-muted-foreground font-medium text-sm">Cliquez pour ajouter une photo</p>
+                <p className="text-xs text-muted-foreground mt-1">PNG, JPG jusqu'à 5MB</p>
               </div>
             ) : (
               <div className="relative inline-block">
-                <img src={packageData.photo} alt="Colis" className="w-32 h-32 object-cover rounded-lg border border-gray-200 dark:border-gray-600" />
+                <img src={packageData.photo} alt="Colis" className="w-32 h-32 object-cover rounded-lg border border-border" />
                 <button
                   onClick={() => handleInputChange('photo', null)}
                   className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
@@ -259,15 +259,15 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
           </div>
 
           {/* Informations de base */}
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <div className="bg-card p-4 rounded-lg shadow-sm border border-border">
             <div className="flex items-center mb-3">
               <ShoppingBagIcon className="w-4 h-4 text-orange-500 mr-2" />
-              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Informations de base</h3>
+              <h3 className="font-semibold text-foreground">Informations de base</h3>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-sm font-medium text-foreground/90 mb-1">
                   Désignation du colis <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -275,77 +275,77 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
                   value={packageData.designation}
                   onChange={(e) => handleInputChange('designation', e.target.value)}
                   placeholder="Ex: Vêtements, Livres, Électronique..."
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                  className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description détaillée</label>
+                <label className="block text-sm font-medium text-foreground/90 mb-1">Description détaillée</label>
                 <textarea
                   value={packageData.description}
                   onChange={(e) => handleInputChange('description', e.target.value)}
                   placeholder="Décrivez le contenu de votre colis..."
                   rows={2}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                  className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                 />
               </div>
             </div>
           </div>
 
           {/* Poids et dimensions */}
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <div className="bg-card p-4 rounded-lg shadow-sm border border-border">
             <div className="flex items-center mb-3">
               <ScaleIcon className="w-4 h-4 text-orange-500 mr-2" />
-              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Poids et dimensions</h3>
+              <h3 className="font-semibold text-foreground">Poids et dimensions</h3>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Poids (kg) <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-foreground/90 mb-1">Poids (kg) <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   value={packageData.weight}
                   onChange={(e) => handleInputChange('weight', e.target.value)}
                   onKeyDown={validateNumberInput}
                   placeholder="1.5"
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                  className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Longueur (cm)</label>
+                  <label className="block text-sm font-medium text-foreground/90 mb-1">Longueur (cm)</label>
                   <input
                     type="text"
                     value={packageData.length}
                     onChange={(e) => handleInputChange('length', e.target.value)}
                     onKeyDown={validateNumberInput}
                     placeholder="20"
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                    className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Largeur (cm)</label>
+                  <label className="block text-sm font-medium text-foreground/90 mb-1">Largeur (cm)</label>
                   <input
                     type="text"
                     value={packageData.width}
                     onChange={(e) => handleInputChange('width', e.target.value)}
                     onKeyDown={validateNumberInput}
                     placeholder="15"
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                    className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Hauteur (cm)</label>
+                  <label className="block text-sm font-medium text-foreground/90 mb-1">Hauteur (cm)</label>
                   <input
                     type="text"
                     value={packageData.height}
                     onChange={(e) => handleInputChange('height', e.target.value)}
                     onKeyDown={validateNumberInput}
                     placeholder="10"
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+                    className="w-full px-3 py-2 border border-border rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm bg-card text-foreground"
                   />
                 </div>
               </div>
@@ -353,8 +353,8 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
           </div>
 
           {/* Options spéciales */}
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-            <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">Options spéciales</h3>
+          <div className="bg-card p-4 rounded-lg shadow-sm border border-border">
+            <h3 className="font-semibold text-foreground mb-3">Options spéciales</h3>
 
             <div className="grid grid-cols-2 gap-3">
               <OptionCard
@@ -376,8 +376,8 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
           </div>
 
           {/* Choix de la logistique */}
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-            <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">Moyen de transport <span className="text-red-500">*</span></h3>
+          <div className="bg-card p-4 rounded-lg shadow-sm border border-border">
+            <h3 className="font-semibold text-foreground mb-3">Moyen de transport <span className="text-red-500">*</span></h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {logisticsOptions.map(option => (
                 <OptionCard
@@ -418,26 +418,26 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
 
             <div className="space-y-2 mb-4 text-sm">
               <div>
-                <span className="font-medium text-gray-600 dark:text-gray-400">Désignation:</span>
-                <p className="text-gray-800 dark:text-gray-200 font-semibold">{packageData.designation || '...'}</p>
+                <span className="font-medium text-muted-foreground">Désignation:</span>
+                <p className="text-foreground font-semibold">{packageData.designation || '...'}</p>
               </div>
 
               <div>
-                <span className="font-medium text-gray-600 dark:text-gray-400">Poids:</span>
-                <p className="text-gray-800 dark:text-gray-200 font-semibold">{packageData.weight ? `${packageData.weight} kg` : '...'}</p>
+                <span className="font-medium text-muted-foreground">Poids:</span>
+                <p className="text-foreground font-semibold">{packageData.weight ? `${packageData.weight} kg` : '...'}</p>
               </div>
 
               {volume > 0 && (
                 <div>
-                  <span className="font-medium text-gray-600 dark:text-gray-400">Volume:</span>
-                  <p className="text-gray-800 dark:text-gray-200 font-semibold">{volume.toFixed(3)} m³</p>
+                  <span className="font-medium text-muted-foreground">Volume:</span>
+                  <p className="text-foreground font-semibold">{volume.toFixed(3)} m³</p>
                 </div>
               )}
 
               {/* Options actives */}
               {(packageData.isFragile || packageData.isPerishable) && (
                 <div>
-                  <span className="font-medium text-gray-600 dark:text-gray-400">Options:</span>
+                  <span className="font-medium text-muted-foreground">Options:</span>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {packageData.isFragile && <span className="px-2 py-1 bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 text-xs rounded-full">Fragile</span>}
                     {packageData.isPerishable && <span className="px-2 py-1 bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 text-xs rounded-full">Périssable</span>}
@@ -447,8 +447,8 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
 
               {packageData.transportMethod.length > 0 && (
                 <div>
-                  <span className="font-medium text-gray-600 dark:text-gray-400">Transport:</span>
-                  <p className="text-gray-800 dark:text-gray-200 font-semibold">{packageData.transportMethod.join(', ')}</p>
+                  <span className="font-medium text-muted-foreground">Transport:</span>
+                  <p className="text-foreground font-semibold">{packageData.transportMethod.join(', ')}</p>
                 </div>
               )}
             </div>
@@ -467,7 +467,7 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
                 disabled={!isFormValid}
                 className={`w-full flex items-center justify-center py-2 px-3 rounded-md font-semibold text-sm transition-all ${isFormValid
                   ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700 shadow-md hover:shadow-lg'
-                  : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                  : 'bg-muted text-muted-foreground cursor-not-allowed'
                   }`}
               >
                 Continuer vers les adresses
@@ -477,7 +477,7 @@ export default function PackageRegistration({ initialData = {}, onContinue, onBa
               {onBack && (
                 <button
                   onClick={onBack}
-                  className="w-full flex items-center justify-center py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md font-semibold text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                  className="w-full flex items-center justify-center py-2 px-3 border border-border rounded-md font-semibold text-sm text-foreground/90 hover:bg-muted transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Retour

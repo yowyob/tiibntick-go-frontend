@@ -25,6 +25,7 @@ import RecipientInfoStep from './RecipientInfoStep';
 import PackageInfoStep from './FormulaireColisExpedition';
 import RouteSelectionStep from './RouteExpedition';
 import SignatureStep from './SignatureStep';
+import QuoteRequestStep from './QuoteRequestStep';
 import { CheckCircleIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { UserPlusIcon } from 'lucide-react';
 import { pdfService } from '@/services/pdfService';
@@ -110,10 +111,11 @@ const ShippingSteps = ({ currentStep = 1 }: { currentStep?: number }) => {
     { number: 3, title: "Colis", icon: <TruckIcon className="w-5 h-5" />, color: "from-orange-500 to-orange-600" },
     { number: 4, title: "Trajet", icon: <MapPinIcon className="w-5 h-5" />, color: "from-orange-500 to-orange-700" },
     { number: 5, title: "Signature", icon: <PencilIcon className="w-5 h-5" />, color: "from-orange-600 to-orange-700" },
+    { number: 6, title: "Devis", icon: <DocumentTextIcon className="w-5 h-5" />, color: "from-orange-600 to-orange-800" },
   ];
   return (
     <div className="flex justify-between items-start mb-6 w-full max-w-5xl mx-auto relative">
-      <div className="absolute top-5 left-0 right-0 h-0.5 bg-gray-200 dark:bg-gray-700 rounded-full" />
+      <div className="absolute top-5 left-0 right-0 h-0.5 bg-muted rounded-full" />
       <motion.div
         className="absolute top-5 left-0 h-0.5 bg-orange-400 dark:bg-orange-500 rounded-full shadow-sm"
         initial={{ width: '0%' }}
@@ -125,7 +127,7 @@ const ShippingSteps = ({ currentStep = 1 }: { currentStep?: number }) => {
           <motion.div
             className={`relative w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-300 ${step.number <= currentStep
               ? "bg-orange-500 dark:bg-orange-600 text-white shadow-md shadow-orange-500/20 dark:shadow-orange-600/30"
-              : "bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-600 text-gray-400 dark:text-gray-500 shadow-sm"
+              : "bg-card border-2 border-border text-muted-foreground shadow-sm"
               }`}
             whileHover={{ scale: 1.05 }}
           >
@@ -153,7 +155,7 @@ const ShippingSteps = ({ currentStep = 1 }: { currentStep?: number }) => {
           <motion.p
             className={`text-xs font-semibold mt-1.5 transition-all duration-300 ${step.number <= currentStep
               ? "text-orange-600 dark:text-orange-400"
-              : "text-gray-500 dark:text-gray-400"
+              : "text-muted-foreground"
               }`}
           >
             {step.title}
@@ -196,7 +198,7 @@ export default function ShippingPage() {
 
   // Generate tracking number only on client side to avoid hydration mismatch
   useEffect(() => {
-    if (formData.currentStep === 6 && trackingNumber === 'PDL0000000') {
+    if (formData.currentStep === 7 && trackingNumber === 'PDL0000000') {
       setTrackingNumber(`PDL${Date.now().toString().slice(-7)}`);
     }
   }, [formData.currentStep, trackingNumber]);
@@ -207,7 +209,7 @@ export default function ShippingPage() {
   }, []);
 
   useEffect(() => {
-    if (formData.currentStep > 0 && formData.currentStep < 6) {
+    if (formData.currentStep > 0 && formData.currentStep < 7) {
       try {
         // Protection contre l'objet File lors de la sauvegarde JSON
         const safeData = {
@@ -225,7 +227,7 @@ export default function ShippingPage() {
   }, [formData]);
 
   useEffect(() => {
-    if (formData.currentStep < 6 && formData.currentStep > 0) {
+    if (formData.currentStep < 7 && formData.currentStep > 0) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
       } catch (e) {
@@ -356,7 +358,7 @@ export default function ShippingPage() {
     localStorage.setItem('registration_prefill', JSON.stringify(prefillData));
 
     // 3. Rediriger vers la page d'inscription
-    router.push('/register');
+    router.push('/inscription');
   };
 
   const renderCurrentStep = () => {
@@ -364,6 +366,7 @@ export default function ShippingPage() {
       case 1:
         return <SenderInfoStep
           initialData={formData.senderData}
+          currentUser={user || authUser}
           onContinue={(data) => setFormData(prev => ({ ...prev, senderData: data, currentStep: 2 }))}
         />;
       case 2:
@@ -412,19 +415,39 @@ export default function ShippingPage() {
         return <SignatureStep
           onSubmit={(signatureUrl) => {
             setFormData(prev => ({ ...prev, signatureData: { signatureUrl }, currentStep: 6 }));
-            localStorage.removeItem(EXPEDITION_FORM_STORAGE_KEY);
           }}
           onBack={() => setFormData(prev => ({ ...prev, currentStep: 4 }))}
         />;
       case 6:
         return (
+          <QuoteRequestStep
+            allData={{
+              ...formData.senderData,
+              ...formData.recipientData,
+              ...formData.packageData,
+              photo: typeof formData.packageData.photo === 'string' ? formData.packageData.photo : null,
+              distanceKm: formData.routeData?.distanceKm || 0,
+              durationMinutes: formData.routeData?.durationMinutes,
+              signatureUrl: formData.signatureData?.signatureUrl || null,
+              transportMethod: formData.packageData.transportMethod,
+            }}
+            onBack={() => setFormData(prev => ({ ...prev, currentStep: 5 }))}
+            onPublished={(id) => {
+              setTrackingNumber(id);
+              localStorage.removeItem(EXPEDITION_FORM_STORAGE_KEY);
+              setFormData(prev => ({ ...prev, currentStep: 7 }));
+            }}
+          />
+        );
+      case 7:
+        return (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="min-h-screen flex items-center justify-center bg-orange-50 dark:bg-gray-900 p-4"
+            className="min-h-screen flex items-center justify-center bg-background p-4"
           >
             <div className="max-w-md w-full text-center space-y-6">
-              <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl">
+              <div className="bg-card rounded-3xl p-8 shadow-xl">
                 <motion.div
                   animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
                   transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
@@ -432,11 +455,11 @@ export default function ShippingPage() {
                   <CheckCircleIcon className="w-24 h-24 text-green-500 mx-auto drop-shadow-lg" />
                 </motion.div>
 
-                <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-4 mb-2">Expédition confirmée !</h2>
-                <p className="text-gray-600 dark:text-gray-300 mb-6">Votre colis a été enregistré.</p>
+                <h2 className="text-2xl font-bold text-foreground mt-4 mb-2">Demande de devis publiée !</h2>
+                <p className="text-muted-foreground mb-6">Les livreurs Freelancer vont proposer leurs tarifs.</p>
 
-                <div className="bg-orange-50 dark:bg-orange-900/30 rounded-2xl p-4 mb-6">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Numéro de suivi</p>
+                <div className="bg-primary/10 dark:bg-orange-900/30 rounded-2xl p-4 mb-6">
+                  <p className="text-sm text-muted-foreground mb-1">Référence</p>
                   <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 break-all">{trackingNumber}</p>
                   <button
                     onClick={() => {
@@ -470,13 +493,13 @@ export default function ShippingPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.5 }}
-                  className="bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-xl border-2 border-dashed border-orange-300 dark:border-orange-600"
+                  className="bg-card rounded-3xl p-6 shadow-xl border-2 border-dashed border-orange-300 dark:border-orange-600"
                 >
                   <div className="flex items-center justify-center gap-2 mb-3">
                     <StarIcon className="w-6 h-6 text-orange-400" />
-                    <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Devenez Client !</h3>
+                    <h3 className="text-xl font-bold text-foreground">Devenez Client !</h3>
                   </div>
-                  <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                  <p className="text-sm text-muted-foreground mb-4">
                     Créez votre compte pour suivre vos colis, voir votre historique et bénéficier d'offres exclusives. Vos informations sont déjà prêtes !
                   </p>
                   <motion.button
@@ -493,7 +516,7 @@ export default function ShippingPage() {
 
               <button
                 onClick={resetFormAndStartOver}
-                className="text-gray-500 hover:text-orange-600 text-sm font-medium mt-4"
+                className="text-muted-foreground hover:text-orange-600 text-sm font-medium mt-4"
               >
                 Effectuer une autre expédition
               </button>
@@ -507,7 +530,7 @@ export default function ShippingPage() {
 
   if (!isMounted || isLoadingUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <motion.div
           className="text-center"
           initial={{ opacity: 0 }}
@@ -526,7 +549,7 @@ export default function ShippingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50 dark:from-gray-900 dark:to-gray-800">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto px-4 py-4">
         <motion.div
           className="text-center mb-4"
@@ -535,16 +558,16 @@ export default function ShippingPage() {
           transition={{ duration: 0.5 }}
         >
           <button
-            onClick={() => router.push('/go')}
+            onClick={() => router.push('/user')}
             className="mb-2 group flex items-center mx-auto text-orange-600 dark:text-orange-400 text-sm hover:text-orange-700 dark:hover:text-orange-300 transition-colors duration-200"
           >
             <ArrowUturnLeftIcon className="w-4 h-4 mr-1" /> Retour à l'accueil
           </button>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 dark:text-gray-100">Processus de Dépôt de Colis</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-gray-300 max-w-xl mx-auto">Suivez les étapes pour expédier votre colis en toute simplicité.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Processus de Dépôt de Colis</h1>
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl mx-auto">Suivez les étapes pour expédier votre colis en toute simplicité.</p>
         </motion.div>
 
-        <div className="sticky top-0 z-40 bg-white dark:bg-gray-900 py-2 -mx-4 px-4 mb-3 border-b border-orange-100/50 dark:border-orange-800/30">
+        <div className="sticky top-0 z-40 bg-card py-2 -mx-4 px-4 mb-3 border-b border-border">
           <ShippingSteps currentStep={formData.currentStep} />
         </div>
 

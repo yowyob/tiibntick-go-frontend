@@ -7,13 +7,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Package, MapPin, Clock, CheckCircle2, Truck, Phone,
   User, ArrowLeft, Star, ChevronRight, Navigation,
-  Weight, Box, Calendar, RefreshCw, AlertCircle, Loader2,
+  Weight, Box, Calendar, RefreshCw, AlertCircle, Loader2, ShieldAlert,
 } from 'lucide-react';
 import {
   getAnnouncementTracking,
   TrackingResponseDTO,
   DeliveryStatus,
 } from '@/services/livraisonService';
+import { useAuth } from '@/context/AuthContext';
 
 // ── Dynamic map import (SSR-safe) ─────────────────────────────────────────────
 const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
@@ -32,7 +33,7 @@ const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
 const STATUS_CONFIG: Record<DeliveryStatus, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   PENDING:    { label: 'En attente',      color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200',   icon: <Clock className="w-4 h-4" /> },
   PICKED_UP:  { label: 'Colis récupéré', color: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200',     icon: <Package className="w-4 h-4" /> },
-  IN_TRANSIT: { label: 'En route',        color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: <Truck className="w-4 h-4" /> },
+  IN_TRANSIT: { label: 'En route',        color: 'text-orange-700', bg: 'bg-primary/10 border-orange-200', icon: <Truck className="w-4 h-4" /> },
   DELIVERED:  { label: 'Livré ✓',         color: 'text-green-700',  bg: 'bg-green-50 border-green-200',   icon: <CheckCircle2 className="w-4 h-4" /> },
   CANCELLED:  { label: 'Annulée',         color: 'text-red-700',    bg: 'bg-red-50 border-red-200',       icon: <AlertCircle className="w-4 h-4" /> },
 };
@@ -65,6 +66,7 @@ async function fetchOsrmRoute(from: { lat?: number; lng?: number }, to: { lat?: 
 export default function SuiviLivraisonPage() {
   const params   = useParams();
   const router   = useRouter();
+  const { user } = useAuth() as { user?: { userType?: string } };
   const deliveryId = params?.id as string;
 
   const [delivery,     setDelivery]     = useState<TrackingResponseDTO | null>(null);
@@ -108,9 +110,9 @@ export default function SuiviLivraisonPage() {
   // ── Loading state ───────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
+      <div className="min-h-screen bg-muted flex flex-col items-center justify-center gap-4">
         <Loader2 className="w-10 h-10 text-orange-500 animate-spin" />
-        <p className="text-gray-500 text-sm">Chargement du suivi…</p>
+        <p className="text-muted-foreground text-sm">Chargement du suivi…</p>
       </div>
     );
   }
@@ -118,15 +120,15 @@ export default function SuiviLivraisonPage() {
   // ── Error state ─────────────────────────────────────────────────────────────
   if (error || !delivery) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="min-h-screen bg-muted flex flex-col items-center justify-center gap-4 px-4 text-center">
         <div className="w-16 h-16 rounded-2xl bg-red-100 flex items-center justify-center">
           <AlertCircle className="w-8 h-8 text-red-500" />
         </div>
-        <p className="text-gray-800 font-bold">{error || "Livraison introuvable"}</p>
+        <p className="text-foreground font-bold">{error || "Livraison introuvable"}</p>
         <button onClick={handleRefresh} className="px-6 py-2 bg-orange-500 text-white rounded-xl font-semibold text-sm hover:bg-orange-600 transition-colors">
           Réessayer
         </button>
-        <button onClick={() => router.back()} className="text-sm text-gray-400 hover:text-gray-600">
+        <button onClick={() => router.back()} className="text-sm text-muted-foreground hover:text-muted-foreground">
           ← Retour
         </button>
       </div>
@@ -150,19 +152,19 @@ export default function SuiviLivraisonPage() {
     : [4.05, 9.70]; // Douala fallback
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-muted flex flex-col">
 
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+      <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
-          <button onClick={() => router.back()} className="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
-            <ArrowLeft className="w-4 h-4 text-gray-600" />
+          <button onClick={() => router.back()} className="w-9 h-9 rounded-xl bg-muted hover:bg-muted flex items-center justify-center transition-colors">
+            <ArrowLeft className="w-4 h-4 text-muted-foreground" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="font-bold text-gray-900 text-base">Suivi de livraison</h1>
-            <p className="text-xs text-gray-500 truncate">{deliveryId}</p>
+            <h1 className="font-bold text-foreground text-base">Suivi de livraison</h1>
+            <p className="text-xs text-muted-foreground truncate">{deliveryId}</p>
           </div>
-          <button onClick={handleRefresh} className="w-9 h-9 rounded-xl bg-orange-50 hover:bg-orange-100 flex items-center justify-center transition-colors">
+          <button onClick={handleRefresh} className="w-9 h-9 rounded-xl bg-primary/10 hover:bg-primary/15 flex items-center justify-center transition-colors">
             <RefreshCw className={`w-4 h-4 text-orange-600 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -177,7 +179,7 @@ export default function SuiviLivraisonPage() {
           <div className="flex-1">
             <p className={`font-bold text-sm ${statusConf.color}`}>{statusConf.label}</p>
             {delivery.status === 'IN_TRANSIT' && (
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {delivery.estimatedArrival && <>Arrivée estimée : <strong>{delivery.estimatedArrival}</strong> · </>}
                 {delivery.distance && <>{delivery.distance}</>}
               </p>
@@ -193,7 +195,7 @@ export default function SuiviLivraisonPage() {
 
         {/* Map */}
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }}
-          className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-200">
+          className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
           <div className="h-64 md:h-80">
             {!routeLoading ? (
               <MapLeaflet center={mapCenter} zoom={13} markers={markers} route={route} className="h-full" />
@@ -206,17 +208,17 @@ export default function SuiviLivraisonPage() {
               </div>
             )}
           </div>
-          <div className="px-4 py-3 flex items-center gap-3 border-t border-gray-100 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs text-gray-600">
+          <div className="px-4 py-3 flex items-center gap-3 border-t border-border flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <div className="w-2.5 h-2.5 rounded-full bg-orange-500 flex-shrink-0" />
               <span className="truncate max-w-[130px]">{delivery.from.label}</span>
             </div>
             <div className="w-8 border-t border-dashed border-orange-300 flex-shrink-0" />
-            <div className="flex items-center gap-1.5 text-xs text-gray-600">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <div className="w-2.5 h-2.5 rounded-full bg-green-500 flex-shrink-0" />
               <span className="truncate max-w-[130px]">{delivery.to.label}</span>
             </div>
-            <span className="ml-auto text-xs text-gray-400 flex-shrink-0">
+            <span className="ml-auto text-xs text-muted-foreground flex-shrink-0">
               {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -224,8 +226,8 @@ export default function SuiviLivraisonPage() {
 
         {/* Timeline */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-          className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <h2 className="font-bold text-gray-900 text-sm mb-4">Étapes de livraison</h2>
+          className="bg-card rounded-2xl border border-border shadow-sm p-5">
+          <h2 className="font-bold text-foreground text-sm mb-4">Étapes de livraison</h2>
           {TIMELINE.map((step, idx) => {
             const done   = statusIndex > idx;
             const active = statusIndex === idx;
@@ -234,17 +236,17 @@ export default function SuiviLivraisonPage() {
               <div key={step.key} className="flex gap-3">
                 <div className="flex flex-col items-center">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border-2 transition-all ${
-                    done ? 'bg-green-500 border-green-500' : active ? 'bg-orange-500 border-orange-500' : 'bg-white border-gray-300'
+                    done ? 'bg-green-500 border-green-500' : active ? 'bg-orange-500 border-orange-500' : 'bg-card border-border'
                   }`}>
                     {done   ? <CheckCircle2 className="w-4 h-4 text-white" />
-                            : active ? <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
-                            : <div className="w-2 h-2 rounded-full bg-gray-300" />}
+                            : active ? <span className="w-2.5 h-2.5 rounded-full bg-card animate-pulse" />
+                            : <div className="w-2 h-2 rounded-full bg-muted" />}
                   </div>
-                  {!isLast && <div className={`w-0.5 h-9 mt-1 ${done ? 'bg-green-400' : 'bg-gray-200'}`} />}
+                  {!isLast && <div className={`w-0.5 h-9 mt-1 ${done ? 'bg-green-400' : 'bg-muted'}`} />}
                 </div>
                 <div className="pb-4 pt-0.5">
-                  <p className={`text-sm font-semibold ${done || active ? 'text-gray-900' : 'text-gray-400'}`}>{step.label}</p>
-                  <p className={`text-xs mt-0.5 ${done || active ? 'text-gray-500' : 'text-gray-300'}`}>{step.sub}</p>
+                  <p className={`text-sm font-semibold ${done || active ? 'text-foreground' : 'text-muted-foreground'}`}>{step.label}</p>
+                  <p className={`text-xs mt-0.5 ${done || active ? 'text-muted-foreground' : 'text-gray-300'}`}>{step.sub}</p>
                 </div>
               </div>
             );
@@ -253,8 +255,8 @@ export default function SuiviLivraisonPage() {
 
         {/* Livreur */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-          className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <h2 className="font-bold text-gray-900 text-sm mb-4 flex items-center gap-2">
+          className="bg-card rounded-2xl border border-border shadow-sm p-5">
+          <h2 className="font-bold text-foreground text-sm mb-4 flex items-center gap-2">
             <Truck className="w-4 h-4 text-orange-500" /> Votre livreur
           </h2>
           <div className="flex items-center gap-4">
@@ -262,16 +264,16 @@ export default function SuiviLivraisonPage() {
               <User className="w-7 h-7 text-orange-500" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-gray-900">{delivery.livreur.prenom} {delivery.livreur.nom}</p>
+              <p className="font-bold text-foreground">{delivery.livreur.prenom} {delivery.livreur.nom}</p>
               {delivery.livreur.vehicule && (
-                <p className="text-xs text-gray-500 mt-0.5 truncate">{delivery.livreur.vehicule}</p>
+                <p className="text-xs text-muted-foreground mt-0.5 truncate">{delivery.livreur.vehicule}</p>
               )}
               {delivery.livreur.rating !== undefined && (
                 <div className="flex items-center gap-0.5 mt-1">
                   {[1,2,3,4,5].map(s => (
                     <Star key={s} className={`w-3 h-3 ${s <= Math.round(delivery.livreur.rating!) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`} />
                   ))}
-                  <span className="text-xs text-gray-500 ml-1">{delivery.livreur.rating.toFixed(1)}</span>
+                  <span className="text-xs text-muted-foreground ml-1">{delivery.livreur.rating.toFixed(1)}</span>
                 </div>
               )}
             </div>
@@ -286,8 +288,8 @@ export default function SuiviLivraisonPage() {
 
         {/* Colis */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-          className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <h2 className="font-bold text-gray-900 text-sm mb-4 flex items-center gap-2">
+          className="bg-card rounded-2xl border border-border shadow-sm p-5">
+          <h2 className="font-bold text-foreground text-sm mb-4 flex items-center gap-2">
             <Package className="w-4 h-4 text-orange-500" /> Détails du colis
           </h2>
           <div className="grid grid-cols-2 gap-3">
@@ -297,11 +299,58 @@ export default function SuiviLivraisonPage() {
               { icon: <MapPin className="w-3.5 h-3.5" />,   label: 'Dimensions',  value: delivery.colis.dimensions ?? '—' },
               { icon: <Calendar className="w-3.5 h-3.5" />, label: 'Créée le',    value: new Date(delivery.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) },
             ].map((item, i) => (
-              <div key={i} className="bg-gray-50 rounded-xl p-3">
-                <div className="flex items-center gap-1.5 text-gray-400 text-xs mb-1">{item.icon}{item.label}</div>
-                <p className="text-sm font-semibold text-gray-800 truncate">{item.value}</p>
+              <div key={i} className="bg-muted rounded-xl p-3">
+                <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1">{item.icon}{item.label}</div>
+                <p className="text-sm font-semibold text-foreground truncate">{item.value}</p>
               </div>
             ))}
+          </div>
+        </motion.div>
+
+        {/* CTA Support contextuel */}
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}
+          className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-3">
+          <h2 className="font-bold text-foreground text-sm flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-orange-500" /> Un problème sur cette livraison ?
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Ouvrez le hub Support pour déclarer un incident (livreur) ou un litige.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            {user?.userType === 'LIVREUR' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const missionId = delivery.deliveryId || delivery.id
+                  const qs = new URLSearchParams({
+                    tab: 'support',
+                    action: 'incident',
+                    missionId,
+                  })
+                  if (delivery.trackingCode) qs.set('trackingCode', delivery.trackingCode)
+                  router.push(`/freelancer?${qs.toString()}`)
+                }}
+                className="flex-1 border border-border rounded-xl py-3 px-4 text-sm font-semibold hover:border-orange-300 transition-colors"
+              >
+                Signaler un incident
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const base = user?.userType === 'LIVREUR' ? '/freelancer' : '/go'
+                const action = user?.userType === 'LIVREUR' ? 'incident' : 'dispute'
+                const missionId = delivery.deliveryId || delivery.id
+                const qs = new URLSearchParams({ tab: 'support', action, missionId })
+                if (delivery.trackingCode) qs.set('trackingCode', delivery.trackingCode)
+                router.push(`${base}?${qs.toString()}`)
+              }}
+              className="flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-xl py-3 px-4 text-sm font-bold flex items-center justify-center gap-2"
+            >
+              <ShieldAlert className="w-4 h-4" />
+              {user?.userType === 'LIVREUR' ? 'Ouvrir le Support' : 'Ouvrir un litige'}
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </motion.div>
 
@@ -314,7 +363,7 @@ export default function SuiviLivraisonPage() {
               <p className="text-orange-100 text-sm mb-4">Notez cette livraison pour aider la communauté.</p>
               <button
                 onClick={() => router.push(`/livraison/${deliveryId}/notation?role=client`)}
-                className="w-full bg-white text-orange-600 font-bold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-orange-50 transition-colors">
+                className="w-full bg-card text-orange-600 font-bold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-primary/10 transition-colors">
                 <Star className="w-4 h-4 fill-orange-500 text-orange-500" />
                 Noter la livraison
                 <ChevronRight className="w-4 h-4" />

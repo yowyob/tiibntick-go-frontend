@@ -27,7 +27,7 @@ type Props = {
   center?: LatLngExpression
   zoom?: number
   markers?: { position: LatLngExpression; label?: string; color?: string }[]
-  route?: GeoJsonFeature | null
+  route?: GeoJsonFeature | Record<string, unknown> | null
   className?: string
 }
 

@@ -1,13 +1,15 @@
 'use client'
+import { ThemeToggle } from '@/components/theme-toggle'
 
-import { useState, useEffect as useEffectProfil } from 'react'
+import { useState, useEffect, useEffect as useEffectProfil } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { SupportHub } from '@/components/support/SupportHub'
 import { useToast } from '@/hooks/use-toast'
 import { updateClient, checkEmail, checkNationalId, deleteClient } from '@/services/clientService'
 import dynamic from 'next/dynamic'
@@ -24,7 +26,7 @@ import {
 
 const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
   ssr: false,
-  loading: () => <div className="w-full h-64 bg-gray-100 animate-pulse rounded-xl" />
+  loading: () => <div className="w-full h-64 bg-muted animate-pulse rounded-xl" />
 });
 import {
   MapPin,
@@ -71,11 +73,12 @@ import {
   Building2,
   Smartphone,
   ArrowDownLeft,
+  ShieldAlert,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { withAuth } from '@/components/hoc/withAuth'
 import { useAuth } from '@/context/AuthContext'
-import { useEffect, useCallback } from 'react'
+import { useCallback } from 'react'
 import {
   getAnnouncementByClientId,
   deleteAnnouncement,
@@ -86,9 +89,18 @@ import {
   AnnouncementResponseDTO,
   SubscriptionResponseDTO
 } from '@/services/announcementService'
+import NegotiationChat from '@/components/chat/NegotiationChat'
+import FloatingChatWidget from '@/components/chat/FloatingChatWidget'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import { getRoute } from '@/services/routing'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  listContacts,
+  createContact,
+  deleteContact,
+} from '@/services/contactsService'
+import { getWalletBalance, getWalletTransactions } from '@/services/walletService'
 
 // Deterministic number formatter
 function fmt(n: number | undefined): string {
@@ -123,9 +135,21 @@ function GoogleWalletIcon({ className = 'w-5 h-5' }: { className?: string }) {
 
 export function GoLanding() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, logout } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('accueil')
+  const supportPrefill = {
+    missionId: searchParams.get('missionId') || undefined,
+    trackingCode: searchParams.get('trackingCode') || undefined,
+    action: (searchParams.get('action') as 'incident' | 'dispute' | null) || undefined,
+    platform: (searchParams.get('platform') as 'GO' | 'FREELANCER' | null) || undefined,
+    respondentId: searchParams.get('respondentId') || undefined,
+  }
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'support') setActiveTab('support')
+  }, [searchParams])
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<any>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -151,10 +175,38 @@ export function GoLanding() {
 
   // Contacts state
   const [savedContacts, setSavedContacts] = useState<
-    { id: string; lastName: string; firstName: string; phone: string; isDefault: boolean }[]
+    { id: string; lastName: string; firstName: string; phone: string; email?: string; isDefault: boolean }[]
   >([])
+  const [contactsLoading, setContactsLoading] = useState(false)
   const [showAddContactDialog, setShowAddContactDialog] = useState(false)
   const [newContact, setNewContact] = useState({ lastName: '', firstName: '', phone: '', email: '' })
+
+  const fetchContacts = useCallback(async () => {
+    const userId = user?.clientId || user?.id
+    if (!userId) return
+    setContactsLoading(true)
+    try {
+      const list = await listContacts(userId)
+      setSavedContacts(
+        list.map((c, i) => ({
+          id: c.id,
+          firstName: c.firstName,
+          lastName: c.lastName,
+          phone: c.phone || '',
+          email: c.email,
+          isDefault: i === 0,
+        })),
+      )
+    } catch {
+      toast.error('Erreur lors du chargement des contacts')
+    } finally {
+      setContactsLoading(false)
+    }
+  }, [user?.clientId, user?.id])
+
+  useEffect(() => {
+    if (activeTab === 'contacts') fetchContacts()
+  }, [activeTab, fetchContacts])
 
   const fetchAnnouncements = useCallback(async () => {
     if (!user?.clientId) return
@@ -206,11 +258,19 @@ export function GoLanding() {
     }
   }
 
-  const handleAssignDeliveryPerson = async (deliveryPersonId: string) => {
+  const handleAssignDeliveryPerson = async (deliveryPersonId: string, finalAmount?: number | null) => {
     if (!selectedResponseAnnouncement) return
     setAssigningId(deliveryPersonId)
     try {
-      const updated = await assignDeliveryPerson(selectedResponseAnnouncement.id, deliveryPersonId)
+      const isQuote =
+        selectedResponseAnnouncement.pricingMode === 'QUOTE' ||
+        selectedResponseAnnouncement.platform === 'FREELANCER'
+      const updated = await assignDeliveryPerson(
+        selectedResponseAnnouncement.id,
+        deliveryPersonId,
+        isQuote && finalAmount != null ? finalAmount : undefined,
+        user?.clientId || user?.id,
+      )
       setResponsesAnnouncements(prev =>
         prev.map(a => a.id === updated.id ? updated : a)
       )
@@ -219,9 +279,15 @@ export function GoLanding() {
       )
       setSelectedResponseAnnouncement(updated)
       setSubscriptionsDialogOpen(false)
-      toast.success('Livreur assigné avec succès ! Un email de notification lui a été envoyé.')
-    } catch (error) {
-      toast.error("Erreur lors de l'assignation du livreur")
+      const otpHint = updated.confirmationCode ? ` — OTP pickup : ${updated.confirmationCode}` : ''
+      const trackHint = updated.trackingCode ? ` — suivi ${updated.trackingCode}` : ''
+      toast.success(
+        isQuote
+          ? `Offre acceptée — livraison assignée${trackHint}${otpHint}`
+          : `Livreur assigné avec succès${trackHint}${otpHint}`
+      )
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Erreur lors de l'assignation du livreur")
     } finally {
       setAssigningId(null)
     }
@@ -437,36 +503,92 @@ export function GoLanding() {
   const [walletRechargeAmount, setWalletRechargeAmount] = useState('')
   const [walletShowBalance, setWalletShowBalance] = useState(true)
   const [walletActiveFilter, setWalletActiveFilter] = useState<'all' | 'credit' | 'debit'>('all')
+  const [walletData, setWalletData] = useState({
+    totalSpent: 0,
+    balance: 0,
+    pending: 0,
+    thisMonth: 0,
+    lastMonth: 0,
+  })
+  const [walletTxns, setWalletTxns] = useState<
+    { id: string; type: 'credit' | 'debit'; label: string; amount: number; date: string; status: 'completed' | 'pending' | 'failed' }[]
+  >([])
+  const [walletLoading, setWalletLoading] = useState(false)
 
-  const walletData = { totalSpent: 180000, balance: 98500, pending: 2500, thisMonth: 23000, lastMonth: 31000 }
-  const mockTransactions = [
-    { id: 'TXN001', type: 'debit' as const, label: 'Livraison Abidjan → Cocody', amount: 3500, date: '2025-01-15 14:30', status: 'completed' as const },
-    { id: 'TXN002', type: 'debit' as const, label: 'Livraison Plateau → Marcory', amount: 2000, date: '2025-01-15 11:15', status: 'completed' as const },
-    { id: 'TXN003', type: 'credit' as const, label: 'Remboursement colis endommagé', amount: 15000, date: '2025-01-14 18:00', status: 'completed' as const },
-    { id: 'TXN004', type: 'debit' as const, label: 'Livraison Yopougon → Zone 4', amount: 4000, date: '2025-01-14 09:45', status: 'completed' as const },
-    { id: 'TXN005', type: 'debit' as const, label: 'Livraison Treichville → Bouaké', amount: 8000, date: '2025-01-13 16:20', status: 'completed' as const },
-    { id: 'TXN006', type: 'credit' as const, label: 'Recharge Mobile Money', amount: 50000, date: '2025-01-12 12:00', status: 'completed' as const },
-    { id: 'TXN007', type: 'debit' as const, label: 'Livraison Bingerville → Abidjan', amount: 2500, date: '2025-01-12 08:30', status: 'pending' as const },
-    { id: 'TXN008', type: 'credit' as const, label: 'Bonus fidélité', amount: 2000, date: '2025-01-11 20:00', status: 'completed' as const },
-    { id: 'TXN009', type: 'debit' as const, label: 'Livraison Adjamé → Plateau', amount: 3000, date: '2025-01-10 15:10', status: 'completed' as const },
-    { id: 'TXN010', type: 'credit' as const, label: 'Recharge compte bancaire', amount: 100000, date: '2025-01-09 10:00', status: 'failed' as const },
-  ]
-  const walletFilteredTxns = mockTransactions.filter(t => walletActiveFilter === 'all' ? true : t.type === walletActiveFilter)
+  const fetchWallet = useCallback(async () => {
+    const userId = user?.clientId || user?.id
+    const tenantId = user?.tenantId
+    if (!userId || !tenantId) return
+    setWalletLoading(true)
+    try {
+      const [balance, txns] = await Promise.all([
+        getWalletBalance(userId, tenantId),
+        getWalletTransactions(userId, tenantId),
+      ])
+      const mapped = txns.map((t) => {
+        const upper = String(t.type || '').toUpperCase()
+        const isCredit =
+          upper.includes('CREDIT') ||
+          upper.includes('TOP') ||
+          upper.includes('DEPOSIT') ||
+          upper.includes('REFUND') ||
+          t.amount > 0
+        const st = String(t.status || 'COMPLETED').toUpperCase()
+        return {
+          id: t.id,
+          type: (isCredit ? 'credit' : 'debit') as 'credit' | 'debit',
+          label: t.description || t.type || 'Transaction',
+          amount: Math.abs(t.amount),
+          date: t.createdAt
+            ? new Date(t.createdAt).toLocaleString('fr-FR')
+            : '',
+          status: (st.includes('PEND')
+            ? 'pending'
+            : st.includes('FAIL') || st.includes('CANCEL')
+              ? 'failed'
+              : 'completed') as 'completed' | 'pending' | 'failed',
+        }
+      })
+      const spent = mapped.filter((t) => t.type === 'debit' && t.status === 'completed').reduce((s, t) => s + t.amount, 0)
+      setWalletData({
+        totalSpent: spent,
+        balance: balance.available,
+        pending: balance.reserved,
+        thisMonth: 0,
+        lastMonth: 0,
+      })
+      setWalletTxns(mapped)
+    } catch {
+      toast.error('Impossible de charger le wallet')
+    } finally {
+      setWalletLoading(false)
+    }
+  }, [user?.clientId, user?.id, user?.tenantId])
+
+  useEffect(() => {
+    if (activeTab === 'wallet') fetchWallet()
+  }, [activeTab, fetchWallet])
+
+  const walletFilteredTxns = walletTxns.filter(t => walletActiveFilter === 'all' ? true : t.type === walletActiveFilter)
 
   const handleWalletRecharge = () => {
     const amount = parseInt(walletRechargeAmount)
     if (!amount || amount <= 0) { toastUI({ title: 'Erreur', description: 'Entrez un montant valide', variant: 'destructive' }); return }
     if (amount < 500) { toastUI({ title: 'Montant minimum', description: 'La recharge minimum est de 500 FCFA', variant: 'destructive' }); return }
-    toastUI({ title: 'Demande envoyée', description: `Votre recharge de ${amount.toLocaleString()} FCFA est en cours de traitement.` })
-    setWalletShowRechargeDialog(false); setWalletRechargeAmount(''); setWalletRechargeMethod(null)
+    toastUI({
+      title: 'Indisponible',
+      description: 'L\'API de recharge wallet n\'est pas encore disponible. Aucune transaction n\'a été effectuée.',
+      variant: 'destructive',
+    })
+    setWalletShowRechargeDialog(false)
   }
 
 
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col bg-background">
       {/* Header — always on top, full width */}
-      <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border shadow-sm">
         <div className="max-w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
@@ -474,22 +596,27 @@ export function GoLanding() {
               <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl flex items-center justify-center shadow-lg">
                 <Package className="w-6 h-6 text-white" />
               </div>
-              <h1 className="text-xl font-bold text-gray-900">
+              <h1 className="text-xl font-bold text-foreground">
                 TiiB<span className="text-amber-500">n</span>Tick
               </h1>
             </div>
 
 
 
+            <div className="hidden md:flex items-center gap-2">
+              <ThemeToggle />
+            </div>
+
             {/* Mobile Menu Hamburger */}
             <div className="md:hidden flex items-center gap-2">
+              <ThemeToggle />
               <Button variant="ghost" size="icon" className="opacity-50 cursor-not-allowed" disabled>
                 <Bell className="w-5 h-5" />
               </Button>
               <Button
                 variant="outline"
                 size="icon-lg"
-                className="border-gray-200 active:scale-95 transition-transform"
+                className="border-border active:scale-95 transition-transform"
                 aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               >
@@ -506,25 +633,36 @@ export function GoLanding() {
           {/* Overlay */}
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
           {/* Drawer panel */}
-          <div className="relative ml-auto w-[calc(100%-56px)] max-w-sm bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+          <div className="relative ml-auto w-[calc(100%-56px)] max-w-sm bg-card h-full overflow-y-auto shadow-2xl flex flex-col">
             {/* Drawer header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <span className="text-base font-semibold text-gray-900">Menu</span>
-              <button onClick={() => setMobileMenuOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
-                <X className="w-5 h-5 text-gray-500" />
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <span className="text-base font-semibold text-foreground">Menu</span>
+              
+                <button
+                  className={cn(
+                    'flex items-center gap-4 px-4 py-3 rounded-xl text-left transition-colors',
+                    activeTab === 'support' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
+                  )}
+                  onClick={() => { setActiveTab('support'); setMobileMenuOpen(false); }}
+                >
+                  <ShieldAlert className="w-5 h-5 shrink-0" />
+                  Support
+                </button>
+<button onClick={() => setMobileMenuOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
 
             {/* User profile card */}
-            <div className="mx-4 mt-4 mb-2 flex items-center gap-3 p-3 bg-orange-50 rounded-xl border border-orange-100">
+            <div className="mx-4 mt-4 mb-2 flex items-center gap-3 p-3 bg-primary/10 rounded-xl border border-orange-100">
               <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center shrink-0">
                 <User className="w-5 h-5 text-white" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate">{clientInfo.lastName} {clientInfo.firstName}</p>
+                <p className="text-sm font-bold text-foreground truncate">{clientInfo.lastName} {clientInfo.firstName}</p>
                 <div className="flex items-center gap-1">
                   <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                  <span className="text-xs text-gray-600">{clientInfo.rating}</span>
+                  <span className="text-xs text-muted-foreground">{clientInfo.rating}</span>
                 </div>
               </div>
               <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-[10px] shrink-0">Client</Badge>
@@ -536,7 +674,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'accueil' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'accueil' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('accueil'); setMobileMenuOpen(false); }}
               >
@@ -548,7 +686,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'annonces' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'annonces' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('annonces'); setMobileMenuOpen(false); }}
               >
@@ -560,7 +698,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'reponses' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'reponses' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('reponses'); setMobileMenuOpen(false); }}
               >
@@ -572,7 +710,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'livraisons' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'livraisons' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('livraisons'); setMobileMenuOpen(false); }}
               >
@@ -580,13 +718,13 @@ export function GoLanding() {
                 Livraisons
               </Button>
 
-              <div className="h-px bg-gray-100 my-1 mx-2" />
+              <div className="h-px bg-muted my-1 mx-2" />
 
               <Button
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'wallet' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'wallet' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('wallet'); setMobileMenuOpen(false); }}
               >
@@ -598,7 +736,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'adresses' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'adresses' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('adresses'); setMobileMenuOpen(false); }}
               >
@@ -610,7 +748,7 @@ export function GoLanding() {
                 variant="ghost"
                 className={cn(
                   'w-full justify-start gap-3 rounded-lg py-3 h-auto',
-                  activeTab === 'contacts' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700'
+                  activeTab === 'contacts' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90'
                 )}
                 onClick={() => { setActiveTab('contacts'); setMobileMenuOpen(false); }}
               >
@@ -618,11 +756,11 @@ export function GoLanding() {
                 Contacts
               </Button>
 
-              <div className="h-px bg-gray-100 my-1 mx-2" />
+              <div className="h-px bg-muted my-1 mx-2" />
 
               <Button
                 variant="ghost"
-                className="w-full justify-start gap-3 rounded-lg py-3 h-auto text-gray-700"
+                className="w-full justify-start gap-3 rounded-lg py-3 h-auto text-foreground/90"
                 onClick={() => { setActiveTab('profil'); setMobileMenuOpen(false); }}
               >
                 <UserCircle className="w-5 h-5 shrink-0" />
@@ -631,8 +769,8 @@ export function GoLanding() {
 
               <Button
                 variant="ghost"
-                className="w-full justify-start gap-3 rounded-lg py-3 h-auto text-gray-700 opacity-50 cursor-not-allowed"
-                disabled
+                className="w-full justify-start gap-3 rounded-lg py-3 h-auto text-foreground/90"
+                onClick={() => { setActiveTab('profil'); setMobileMenuOpen(false); }}
               >
                 <Settings className="w-5 h-5 shrink-0" />
                 Paramètres
@@ -640,7 +778,7 @@ export function GoLanding() {
             </nav>
 
             {/* Logout/Déconnexion footer in drawer */}
-            <div className="px-3 py-4 border-t border-gray-100">
+            <div className="px-3 py-4 border-t border-border">
               <button
                 onClick={logout}
                 className="flex items-center gap-4 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 transition-colors w-full text-left"
@@ -657,17 +795,17 @@ export function GoLanding() {
       <div className="flex flex-1">
 
         {/* Desktop Sidebar */}
-        <aside className="hidden md:flex flex-col w-60 shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-white border-r border-gray-100 overflow-y-auto">
+        <aside className="hidden md:flex flex-col w-60 shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-sidebar border-r border-sidebar-border overflow-y-auto">
           {/* User profile card */}
-          <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
             <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center shrink-0">
               <User className="w-5 h-5 text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-gray-900 truncate">{clientInfo.lastName} {clientInfo.firstName}</p>
+              <p className="text-sm font-bold text-foreground truncate">{clientInfo.lastName} {clientInfo.firstName}</p>
               <div className="flex items-center gap-1">
                 <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                <span className="text-xs text-gray-600">{clientInfo.rating}</span>
+                <span className="text-xs text-muted-foreground">{clientInfo.rating}</span>
               </div>
             </div>
           </div>
@@ -676,7 +814,7 @@ export function GoLanding() {
           <nav className="flex flex-col gap-1 p-3 flex-1">
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'accueil' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'accueil' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('accueil')}
             >
               <LayoutDashboard className="w-5 h-5 shrink-0" />
@@ -685,7 +823,7 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'annonces' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'annonces' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('annonces')}
             >
               <Megaphone className="w-5 h-5 shrink-0" />
@@ -694,7 +832,7 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'reponses' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'reponses' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('reponses')}
             >
               <MessageSquare className="w-5 h-5 shrink-0" />
@@ -703,18 +841,18 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'livraisons' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'livraisons' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('livraisons')}
             >
               <Package className="w-5 h-5 shrink-0" />
               Livraisons
             </Button>
 
-            <div className="h-px bg-gray-100 my-1" />
+            <div className="h-px bg-muted my-1" />
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'wallet' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'wallet' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('wallet')}
             >
               <WalletIcon className="w-5 h-5 shrink-0" />
@@ -723,7 +861,7 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'adresses' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'adresses' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('adresses')}
             >
               <MapPinIcon className="w-5 h-5 shrink-0" />
@@ -732,18 +870,27 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'contacts' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'contacts' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('contacts')}
             >
               <Contact className="w-5 h-5 shrink-0" />
               Contacts
             </Button>
 
-            <div className="h-px bg-gray-100 my-1" />
+            <div className="h-px bg-muted my-1" />
 
+            
             <Button
               variant="ghost"
-              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'profil' ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-gray-700')}
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'support' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
+              onClick={() => setActiveTab('support')}
+            >
+              <ShieldAlert className="w-5 h-5 shrink-0" />
+              Support
+            </Button>
+<Button
+              variant="ghost"
+              className={cn('w-full justify-start gap-3 rounded-lg', activeTab === 'profil' ? 'bg-primary/10 text-orange-600 font-semibold' : 'text-foreground/90')}
               onClick={() => setActiveTab('profil')}
             >
               <UserCircle className="w-5 h-5 shrink-0" />
@@ -752,8 +899,8 @@ export function GoLanding() {
 
             <Button
               variant="ghost"
-              className="w-full justify-start gap-3 rounded-lg text-gray-700 opacity-50 cursor-not-allowed"
-              disabled
+              className="w-full justify-start gap-3 rounded-lg text-foreground/90"
+              onClick={() => setActiveTab('profil')}
             >
               <Settings className="w-5 h-5 shrink-0" />
               Paramètres
@@ -761,7 +908,7 @@ export function GoLanding() {
 
             <div className="flex-1" />
 
-            <div className="h-px bg-gray-100 my-1" />
+            <div className="h-px bg-muted my-1" />
 
             <Button
               variant="ghost"
@@ -775,23 +922,31 @@ export function GoLanding() {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 pb-24 md:pb-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+            >
           {/* Announcements Section */}
           {activeTab === 'annonces' && (
-            <section className="py-8 sm:py-12 bg-white min-h-[60vh]">
+            <section className="py-8 sm:py-12 bg-background min-h-[60vh]">
               <div className="max-w-7xl mx-auto">
                 {loading ? (
                   <div className="flex flex-col items-center justify-center py-20">
                     <Loader2 className="w-10 h-10 text-orange-500 animate-spin mb-4" />
-                    <p className="text-gray-500">Chargement de vos annonces...</p>
+                    <p className="text-muted-foreground">Chargement de vos annonces...</p>
                   </div>
                 ) : myAnnouncements.length > 0 ? (
                   <>
                     <div className="flex items-center justify-between mb-6">
-                      <h2 className="text-2xl font-bold text-gray-900">Mes Annonces</h2>
+                      <h2 className="text-2xl font-bold text-foreground">Mes Annonces</h2>
                       <Button
                         className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold"
-                        onClick={() => router.push('/pre-expedition?next=/expedition')}
+                        onClick={() => router.push('/pre-expedition?next=/expedition/go')}
                       >
                         <Plus className="w-5 h-5 mr-2" />
                         Ajouter une annonce
@@ -799,7 +954,7 @@ export function GoLanding() {
                     </div>
                     <div className="grid lg:grid-cols-2 gap-4">
                       {myAnnouncements.map((announcement: AnnouncementResponseDTO) => (
-                        <Card key={announcement.id} className="bg-white border border-gray-200 shadow-md hover:shadow-lg transition-shadow rounded-xl">
+                        <Card key={announcement.id} className="bg-card border border-border shadow-md hover:shadow-lg transition-shadow rounded-xl">
                           <CardHeader className="pb-3">
                             <div className="flex items-start justify-between">
                               <div className="space-y-1">
@@ -816,24 +971,24 @@ export function GoLanding() {
                           </CardHeader>
                           <CardContent className="space-y-3">
                             <div className="flex items-start gap-2">
-                              <MapPin className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+                              <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
                               <div className="space-y-2 flex-1">
                                 <div className="flex items-center gap-2">
                                   <div className="w-2 h-2 bg-green-500 rounded-full" />
-                                  <p className="text-sm text-gray-700">
+                                  <p className="text-sm text-foreground/90">
                                     <span className="font-medium">Retrait:</span> {announcement.pickupAddress?.street || announcement.pickupAddress?.description || announcement.pickupAddress?.district}, {announcement.pickupAddress?.city}
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <div className="w-2 h-2 bg-red-500 rounded-full" />
-                                  <p className="text-sm text-gray-700">
+                                  <p className="text-sm text-foreground/90">
                                     <span className="font-medium">Livraison:</span> {announcement.deliveryAddress?.street || announcement.deliveryAddress?.description || announcement.deliveryAddress?.district}, {announcement.deliveryAddress?.city}
                                   </p>
                                 </div>
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between text-sm text-gray-600 pt-2 border-t">
+                            <div className="flex items-center justify-between text-sm text-muted-foreground pt-2 border-t">
                               <div className="flex items-center gap-2">
                                 <MapIcon className="w-4 h-4" />
                                 <span>{announcement.distance ?? '--'} km</span>
@@ -852,7 +1007,7 @@ export function GoLanding() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="flex-1 border-orange-500 text-orange-600 hover:bg-orange-50 hover:text-orange-700"
+                                className="flex-1 border-orange-500 text-orange-600 hover:bg-primary/10 hover:text-orange-700"
                                 onClick={() => { setSelectedAnnouncement(announcement); setDetailsOpen(true) }}
                               >
                                 Voir Détails
@@ -885,10 +1040,10 @@ export function GoLanding() {
                                   <CheckCircle2 className="w-4 h-4 text-green-600" />
                                   <span className="text-sm font-semibold text-green-700">Livreur assigné</span>
                                 </div>
-                                <p className="text-sm text-gray-700">
+                                <p className="text-sm text-foreground/90">
                                   {announcement.assignedDeliveryPersonFirstName} {announcement.assignedDeliveryPersonLastName}
                                 </p>
-                                <p className="text-xs text-gray-500">{announcement.assignedDeliveryPersonPhone}</p>
+                                <p className="text-xs text-muted-foreground">{announcement.assignedDeliveryPersonPhone}</p>
                               </div>
                             )}
                           </CardContent>
@@ -897,17 +1052,17 @@ export function GoLanding() {
                     </div>
                   </>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-20 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
-                    <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-6">
-                      <Package className="w-10 h-10 text-gray-400" />
+                  <div className="flex flex-col items-center justify-center py-20 bg-muted rounded-2xl border-2 border-dashed border-border">
+                    <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-6">
+                      <Package className="w-10 h-10 text-muted-foreground" />
                     </div>
-                    <h3 className="text-xl font-bold text-gray-900 mb-2">Aucune annonce disponible</h3>
-                    <p className="text-gray-500 text-center max-w-sm mb-8">
+                    <h3 className="text-xl font-bold text-foreground mb-2">Aucune annonce disponible</h3>
+                    <p className="text-muted-foreground text-center max-w-sm mb-8">
                       Vous n'avez pas encore publié d'annonce. Commencez dès maintenant pour trouver un livreur !
                     </p>
                     <Button
                       className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold h-12 px-8 shadow-lg shadow-orange-500/20"
-                      onClick={() => router.push('/pre-expedition?next=/expedition')}
+                      onClick={() => router.push('/pre-expedition?next=/expedition/go')}
                     >
                       <Plus className="w-5 h-5 mr-2" />
                       Créer ma première annonce
@@ -949,7 +1104,7 @@ export function GoLanding() {
                                 setIsEditing(true);
                               }
                             }}
-                            className={isEditing ? "bg-green-600 hover:bg-green-700 text-white" : "border-orange-500 text-orange-600 hover:bg-orange-50"}
+                            className={isEditing ? "bg-green-600 hover:bg-green-700 text-white" : "border-orange-500 text-orange-600 hover:bg-primary/10"}
                           >
                             {isEditing ? "Enregistrer" : "Modifier"}
                           </Button>
@@ -960,16 +1115,16 @@ export function GoLanding() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-6">
                       {/* Colonne Gauche : Infos Trajet & Carte */}
                       <div className="space-y-6">
-                        <div className="bg-gray-50 dark:bg-gray-900/50 p-4 rounded-xl space-y-4">
+                        <div className="bg-muted p-4 rounded-xl space-y-4">
                           <div className="flex items-start gap-3">
                             <div className="w-2 h-2 bg-green-500 rounded-full mt-2" />
                             <div>
-                              <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Point de Retrait (Expéditeur)</p>
-                              <p className="font-semibold text-gray-900">
+                              <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Point de Retrait (Expéditeur)</p>
+                              <p className="font-semibold text-foreground">
                                 {selectedAnnouncement?.shipperFirstName} {selectedAnnouncement?.shipperLastName}
                               </p>
-                              <p className="text-sm text-gray-600 font-medium">{selectedAnnouncement?.shipperPhone?.replace(/^\+237/, '') || 'N/A'}</p>
-                              <p className="text-sm text-gray-500">
+                              <p className="text-sm text-muted-foreground font-medium">{selectedAnnouncement?.shipperPhone?.replace(/^\+237/, '') || 'N/A'}</p>
+                              <p className="text-sm text-muted-foreground">
                                 {selectedAnnouncement?.pickupAddress?.street || selectedAnnouncement?.pickupAddress?.description || selectedAnnouncement?.pickupAddress?.district}, {selectedAnnouncement?.pickupAddress?.city}
                               </p>
                             </div>
@@ -977,17 +1132,17 @@ export function GoLanding() {
                           <div className="flex items-start gap-3">
                             <div className="w-2 h-2 bg-red-500 rounded-full mt-2" />
                             <div>
-                              <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Point de Livraison (Destinataire)</p>
-                              <p className="font-semibold text-gray-900">{selectedAnnouncement?.recipientLastName} {selectedAnnouncement?.recipientFirstName}</p>
-                              <p className="text-sm text-gray-600 font-medium">{selectedAnnouncement?.recipientPhone?.replace(/^\+237/, '') || 'N/A'}</p>
-                              <p className="text-sm text-gray-500">
+                              <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Point de Livraison (Destinataire)</p>
+                              <p className="font-semibold text-foreground">{selectedAnnouncement?.recipientLastName} {selectedAnnouncement?.recipientFirstName}</p>
+                              <p className="text-sm text-muted-foreground font-medium">{selectedAnnouncement?.recipientPhone?.replace(/^\+237/, '') || 'N/A'}</p>
+                              <p className="text-sm text-muted-foreground">
                                 {selectedAnnouncement?.deliveryAddress?.street || selectedAnnouncement?.deliveryAddress?.description || selectedAnnouncement?.deliveryAddress?.district}, {selectedAnnouncement?.deliveryAddress?.city}
                               </p>
                             </div>
                           </div>
                         </div>
 
-                        <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm h-64 relative z-0">
+                        <div className="rounded-2xl overflow-hidden border border-border shadow-sm h-64 relative z-0">
                           {selectedAnnouncement && selectedAnnouncement.pickupAddress?.latitude && selectedAnnouncement.pickupAddress?.longitude && selectedAnnouncement.deliveryAddress?.latitude && selectedAnnouncement.deliveryAddress?.longitude ? (
                             <MapLeaflet
                               center={[
@@ -1002,21 +1157,21 @@ export function GoLanding() {
                               route={route}
                             />
                           ) : (
-                            <div className="w-full h-full bg-gray-50 flex flex-col items-center justify-center text-gray-400 gap-2">
+                            <div className="w-full h-full bg-muted flex flex-col items-center justify-center text-muted-foreground gap-2">
                               <MapIcon className="w-8 h-8 opacity-20" />
                               <p className="text-xs">Carte non disponible</p>
                             </div>
                           )}
                         </div>
 
-                        <div className="flex justify-between items-center p-4 bg-orange-50 dark:bg-orange-900/20 rounded-xl border border-orange-100">
+                        <div className="flex justify-between items-center p-4 bg-primary/10 dark:bg-orange-900/20 rounded-xl border border-orange-100">
                           <div className="flex items-center gap-2">
                             <MapIcon className="w-5 h-5 text-orange-600" />
-                            <span className="font-bold text-gray-900">{selectedAnnouncement?.distance ?? '--'} km</span>
+                            <span className="font-bold text-foreground">{selectedAnnouncement?.distance ?? '--'} km</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Clock className="w-5 h-5 text-orange-600" />
-                            <span className="font-bold text-gray-900">{selectedAnnouncement?.duration ? Math.round(selectedAnnouncement.duration) : '--'} min</span>
+                            <span className="font-bold text-foreground">{selectedAnnouncement?.duration ? Math.round(selectedAnnouncement.duration) : '--'} min</span>
                           </div>
                           {isEditing ? (
                             <div className="flex items-center gap-1">
@@ -1034,11 +1189,11 @@ export function GoLanding() {
                       {/* Colonne Droite : Infos Colis & Logistique */}
                       <div className="space-y-6">
                         <div>
-                          <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider mb-3 border-b pb-1">Détails du Colis</h4>
+                          <h4 className="text-sm font-bold text-foreground uppercase tracking-wider mb-3 border-b pb-1">Détails du Colis</h4>
 
                           {/* Photo du Colis */}
                           <div className="mb-6">
-                            <div className="aspect-video rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex items-center justify-center relative group">
+                            <div className="aspect-video rounded-xl overflow-hidden border border-border bg-muted flex items-center justify-center relative group">
                               {selectedAnnouncement?.packet?.photoPacket ? (
                                 <img
                                   src={selectedAnnouncement.packet.photoPacket}
@@ -1046,7 +1201,7 @@ export function GoLanding() {
                                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                                 />
                               ) : (
-                                <div className="flex flex-col items-center gap-2 text-gray-400">
+                                <div className="flex flex-col items-center gap-2 text-muted-foreground">
                                   <Package className="w-10 h-10 opacity-20" />
                                   <p className="text-xs">Aucune photo disponible</p>
                                 </div>
@@ -1056,47 +1211,47 @@ export function GoLanding() {
 
                           <div className="grid grid-cols-2 gap-y-4 gap-x-4">
                             <div>
-                              <p className="text-xs text-gray-500 mb-1">Désignation</p>
+                              <p className="text-xs text-muted-foreground mb-1">Désignation</p>
                               {isEditing ? (
                                 <Input id="edit-designation" defaultValue={selectedAnnouncement?.packet?.designation} className="h-9 text-sm border-orange-200 focus:border-orange-500" />
                               ) : (
-                                <p className="font-semibold text-gray-900">{selectedAnnouncement?.packet?.designation}</p>
+                                <p className="font-semibold text-foreground">{selectedAnnouncement?.packet?.designation}</p>
                               )}
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500 mb-1">Type de colis</p>
-                              <p className="font-semibold text-gray-900">{selectedAnnouncement?.packet?.description?.substring(0, 20)}...</p>
+                              <p className="text-xs text-muted-foreground mb-1">Type de colis</p>
+                              <p className="font-semibold text-foreground">{selectedAnnouncement?.packet?.description?.substring(0, 20)}...</p>
                             </div>
                             <div className="col-span-2">
-                              <p className="text-xs text-gray-500 mb-1">Description</p>
+                              <p className="text-xs text-muted-foreground mb-1">Description</p>
                               {isEditing ? (
-                                <textarea id="edit-description" className="w-full text-sm border border-orange-200 rounded-md p-2 h-24 bg-white focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all outline-none" defaultValue={selectedAnnouncement?.packet?.description} />
+                                <textarea id="edit-description" className="w-full text-sm border border-orange-200 rounded-md p-2 h-24 bg-card focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all outline-none" defaultValue={selectedAnnouncement?.packet?.description} />
                               ) : (
-                                <p className="text-sm text-gray-600 leading-relaxed">{selectedAnnouncement?.packet?.description || 'Aucune description fournie'}</p>
+                                <p className="text-sm text-muted-foreground leading-relaxed">{selectedAnnouncement?.packet?.description || 'Aucune description fournie'}</p>
                               )}
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500 mb-1">Poids approx.</p>
-                              <p className="font-semibold text-gray-900">3.5 kg</p>
+                              <p className="text-xs text-muted-foreground mb-1">Poids approx.</p>
+                              <p className="font-semibold text-foreground">3.5 kg</p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500 mb-1">Dimensions (Lxlxh)</p>
-                              <p className="font-semibold text-gray-900">
+                              <p className="text-xs text-muted-foreground mb-1">Dimensions (Lxlxh)</p>
+                              <p className="font-semibold text-foreground">
                                 {selectedAnnouncement?.packet?.length}x{selectedAnnouncement?.packet?.width}x{selectedAnnouncement?.packet?.thickness} cm
                               </p>
                             </div>
                           </div>
                         </div>
 
-                        <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl space-y-4 border border-orange-100">
+                        <div className="bg-primary/10 dark:bg-orange-900/20 p-4 rounded-xl space-y-4 border border-orange-100">
                           <p className="text-sm font-bold text-orange-800 dark:text-orange-300 flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4" />
                             Options & Sécurité
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            <Badge variant="outline" className={selectedAnnouncement?.packet?.fragile ? "border-red-500 text-red-600 bg-red-50 font-semibold" : "opacity-30 border-gray-200 text-gray-400"}>Fragile</Badge>
-                            <Badge variant="outline" className={selectedAnnouncement?.packet?.isPerishable ? "border-orange-500 text-orange-600 bg-orange-50 font-semibold" : "opacity-30 border-gray-200 text-gray-400"}>Périssable</Badge>
-                            <Badge variant="outline" className={selectedAnnouncement?.isInsured ? "border-green-500 text-green-600 bg-green-50 font-semibold" : "opacity-30 border-gray-200 text-gray-400"}>
+                            <Badge variant="outline" className={selectedAnnouncement?.packet?.fragile ? "border-red-500 text-red-600 bg-red-50 font-semibold" : "opacity-30 border-border text-muted-foreground"}>Fragile</Badge>
+                            <Badge variant="outline" className={selectedAnnouncement?.packet?.isPerishable ? "border-orange-500 text-orange-600 bg-primary/10 font-semibold" : "opacity-30 border-border text-muted-foreground"}>Périssable</Badge>
+                            <Badge variant="outline" className={selectedAnnouncement?.isInsured ? "border-green-500 text-green-600 bg-green-50 font-semibold" : "opacity-30 border-border text-muted-foreground"}>
                               Assuré ({selectedAnnouncement?.declaredValue || 0} FCFA)
                             </Badge>
                           </div>
@@ -1104,7 +1259,28 @@ export function GoLanding() {
                         </div>
                       </div>
                     </div>
-                  </DialogContent>
+                  
+                    <DialogFooter className="gap-2 border-t pt-4 flex-col sm:flex-row">
+                      <Button
+                        className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+                        onClick={() => {
+                          setDetailsOpen(false)
+                          setActiveTab('support')
+                          if (typeof window !== 'undefined') {
+                            const url = new URL(window.location.href)
+                            url.searchParams.set('tab', 'support')
+                            url.searchParams.set('action', 'dispute')
+                            url.searchParams.set('missionId', selectedAnnouncement?.id || '')
+                            url.searchParams.set('respondentId', selectedAnnouncement?.assignedDeliveryPersonId || '')
+                            url.searchParams.set('platform', selectedAnnouncement?.platform || 'GO')
+                            router.replace(url.pathname + '?' + url.searchParams.toString())
+                          }
+                        }}
+                      >
+                        <ShieldAlert className="w-4 h-4 mr-2" /> Ouvrir un litige
+                      </Button>
+                    </DialogFooter>
+</DialogContent>
                 </Dialog>
 
                 <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -1136,8 +1312,8 @@ export function GoLanding() {
             <section className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Réponses aux annonces</h2>
-                  <p className="text-sm text-gray-500 mt-1">Consultez les livreurs intéressés et assignez une livraison</p>
+                  <h2 className="text-2xl font-bold text-foreground">Réponses aux annonces</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Consultez les livreurs intéressés et assignez une livraison</p>
                 </div>
               </div>
 
@@ -1149,8 +1325,8 @@ export function GoLanding() {
                 <Card className="py-16">
                   <CardContent className="flex flex-col items-center justify-center text-center">
                     <MessageSquare className="w-12 h-12 text-gray-300 mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucune annonce</h3>
-                    <p className="text-sm text-gray-500">Publiez une annonce pour recevoir des réponses de livreurs</p>
+                    <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucune annonce</h3>
+                    <p className="text-sm text-muted-foreground">Publiez une annonce pour recevoir des réponses de livreurs</p>
                   </CardContent>
                 </Card>
               ) : (
@@ -1158,12 +1334,12 @@ export function GoLanding() {
                   {responsesAnnouncements
                     .filter(a => a.status === 'PUBLISHED' || a.status === 'ASSIGNED')
                     .map((announcement) => (
-                      <Card key={announcement.id} className="border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <Card key={announcement.id} className="border border-border shadow-sm hover:shadow-md transition-shadow">
                         <CardContent className="p-4 sm:p-5">
                           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                             <div className="flex-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-2 mb-2">
-                                <h3 className="font-semibold text-gray-900 truncate">{announcement.title}</h3>
+                                <h3 className="font-semibold text-foreground truncate">{announcement.title}</h3>
                                 {announcement.status === 'ASSIGNED' ? (
                                   <Badge className="bg-green-100 text-green-700 border-green-200">
                                     <CheckCircle2 className="w-3 h-3 mr-1" />
@@ -1176,9 +1352,9 @@ export function GoLanding() {
                                 )}
                               </div>
                               {announcement.description && (
-                                <p className="text-sm text-gray-500 mb-3 line-clamp-2">{announcement.description}</p>
+                                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{announcement.description}</p>
                               )}
-                              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
+                              <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-1">
                                   <MapPin className="w-4 h-4 text-orange-500" />
                                   <span className="truncate max-w-[180px] sm:max-w-[250px]">
@@ -1207,7 +1383,7 @@ export function GoLanding() {
                                       <p className="text-xs text-green-600">{announcement.assignedDeliveryPersonPhone}</p>
                                     </div>
                                   </div>
-                                  <p className="text-xs text-gray-500">{announcement.assignedDeliveryPersonEmail}</p>
+                                  <p className="text-xs text-muted-foreground">{announcement.assignedDeliveryPersonEmail}</p>
                                 </div>
                               )}
                             </div>
@@ -1220,7 +1396,7 @@ export function GoLanding() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 hover:text-orange-700 w-full sm:w-auto"
+                                  className="border-orange-500 text-orange-600 hover:bg-primary/10 hover:text-orange-700 w-full sm:w-auto"
                                   onClick={() => handleViewSubscriptions(announcement)}
                                 >
                                   <MessageSquare className="w-4 h-4 mr-2" />
@@ -1245,7 +1421,7 @@ export function GoLanding() {
                       </div>
                       <div>
                         <DialogTitle className="text-lg">Livreurs intéressés</DialogTitle>
-                        <DialogDescription className="text-sm text-gray-500">
+                        <DialogDescription className="text-sm text-muted-foreground">
                           {selectedResponseAnnouncement?.title}
                         </DialogDescription>
                       </div>
@@ -1260,13 +1436,21 @@ export function GoLanding() {
                     ) : subscriptions.length === 0 ? (
                       <div className="text-center py-12">
                         <User className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">Aucun livreur n'a encore souscrit à cette annonce</p>
+                        <p className="text-sm text-muted-foreground">
+                          {selectedResponseAnnouncement?.pricingMode === 'QUOTE' || selectedResponseAnnouncement?.platform === 'FREELANCER'
+                            ? 'Aucune offre de prix pour le moment'
+                            : "Aucun livreur n'a encore indiqué être partant"}
+                        </p>
                       </div>
                     ) : (
-                      subscriptions.map((sub) => (
+                      (() => {
+                        const isQuote =
+                          selectedResponseAnnouncement?.pricingMode === 'QUOTE' ||
+                          selectedResponseAnnouncement?.platform === 'FREELANCER'
+                        return subscriptions.map((sub) => (
                         <div
                           key={sub.subscriptionId}
-                          className="p-4 bg-gray-50 rounded-xl border border-gray-100 hover:border-orange-200 transition-colors"
+                          className="p-4 bg-muted rounded-xl border border-border hover:border-orange-200 transition-colors space-y-3"
                         >
                           <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -1274,37 +1458,61 @@ export function GoLanding() {
                                 {sub.firstName?.charAt(0)}{sub.lastName?.charAt(0)}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-semibold text-gray-900">{sub.lastName} {sub.firstName}</p>
-                                <div className="flex items-center gap-3 text-sm text-gray-500 mt-1">
+                                <p className="font-semibold text-foreground">{sub.lastName} {sub.firstName}</p>
+                                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-1">
                                   <span className="flex items-center gap-1">
                                     <MapPinIcon className="w-3 h-3" />
                                     {sub.phone}
                                   </span>
-                                  {sub.rating && (
+                                  {sub.rating != null && (
                                     <span className="flex items-center gap-1">
                                       <Star className="w-3 h-3 text-yellow-500 fill-current" />
                                       {sub.rating.toFixed(1)}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">{sub.email}</p>
+                                {isQuote && sub.proposedAmount != null && (
+                                  <p className="text-sm font-bold text-green-600 mt-1">
+                                    Offre : {sub.proposedAmount.toLocaleString()} FCFA
+                                  </p>
+                                )}
+                                {sub.message && (
+                                  <p className="text-xs text-muted-foreground mt-1 italic">&quot;{sub.message}&quot;</p>
+                                )}
                               </div>
                             </div>
-                            <Button
-                              size="sm"
-                              disabled={assigningId === sub.deliveryPersonId}
-                              className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md"
-                              onClick={() => handleAssignDeliveryPerson(sub.deliveryPersonId)}
-                            >
-                              {assigningId === sub.deliveryPersonId ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                'Assigner'
-                              )}
-                            </Button>
+                            {selectedResponseAnnouncement?.status !== 'ASSIGNED' && (
+                              <Button
+                                size="sm"
+                                disabled={assigningId === sub.deliveryPersonId}
+                                className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-md"
+                                onClick={() => handleAssignDeliveryPerson(
+                                  sub.deliveryPersonId,
+                                  sub.finalAmount ?? sub.proposedAmount
+                                )}
+                              >
+                                {assigningId === sub.deliveryPersonId ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : isQuote ? (
+                                  "Accepter l'offre"
+                                ) : (
+                                  'Assigner'
+                                )}
+                              </Button>
+                            )}
                           </div>
+                          {isQuote && user?.id && selectedResponseAnnouncement?.status !== 'ASSIGNED' && (
+                            <NegotiationChat
+                              announcementId={selectedResponseAnnouncement.id}
+                              currentUserId={user.id}
+                              currentUserType={user.userType}
+                              deliveryPersonId={sub.deliveryPersonId}
+                              peerName={`${sub.firstName} ${sub.lastName}`}
+                            />
+                          )}
                         </div>
-                      ))
+                        ))
+                      })()
                     )}
                   </div>
                 </DialogContent>
@@ -1319,13 +1527,13 @@ export function GoLanding() {
                 <h2 className="text-2xl md:text-3xl font-bold">
                   Bienvenue, <span className="text-orange-600">{clientInfo.lastName} {clientInfo.firstName}</span>
                 </h2>
-                <p className="text-sm text-gray-500 mt-1">Voici un aperçu de votre activité</p>
+                <p className="text-sm text-muted-foreground mt-1">Voici un aperçu de votre activité</p>
                 <Button
                   className="mt-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"
                   size="sm"
                   onClick={() => {
                     if (user?.deliveryPersonId) {
-                      router.push('/')
+                      router.push('/freelancer')
                     } else {
                       setActiveTab('augmenter')
                     }
@@ -1380,7 +1588,7 @@ export function GoLanding() {
                 <Card className="hover:shadow-md transition-shadow flex flex-col">
                   <CardHeader className="pb-3 px-4 py-3">
                     <CardDescription className="text-[10px] md:text-xs text-black">Terminées</CardDescription>
-                    <CardTitle className="text-xl md:text-2xl text-gray-600">{loading ? '…' : myAnnouncements.filter(a => a.status === 'DELIVERED' || a.status === 'COMPLETED').length}</CardTitle>
+                    <CardTitle className="text-xl md:text-2xl text-muted-foreground">{loading ? '…' : myAnnouncements.filter(a => a.status === 'DELIVERED' || a.status === 'COMPLETED').length}</CardTitle>
                   </CardHeader>
                   <CardContent className="px-4 pb-4 mt-auto">
                     <div className="flex items-center text-xs text-muted-foreground">
@@ -1392,7 +1600,7 @@ export function GoLanding() {
               </div>
 
               {/* Wallet Section */}
-              <Card className="relative overflow-hidden border-2 border-orange-100 bg-gradient-to-br from-orange-50 via-white to-orange-50/30">
+              <Card className="relative overflow-hidden border-2 border-orange-100 bg-gradient-to-br from-orange-50 via-background to-orange-50/30">
                 <div className="absolute top-0 right-0 w-32 h-32 opacity-5">
                   <GoogleWalletIcon className="w-full h-full" />
                 </div>
@@ -1402,7 +1610,7 @@ export function GoLanding() {
                       <GoogleWalletIcon className="w-6 h-6" />
                       Mon Wallet
                     </CardTitle>
-                    <Badge className="bg-orange-100 text-orange-700 border-orange-300 hover:bg-orange-100">
+                    <Badge className="bg-orange-100 text-orange-700 border-orange-300 hover:bg-primary/15">
                       <DollarSign className="w-3 h-3 mr-1" />
                       Actif
                     </Badge>
@@ -1411,20 +1619,20 @@ export function GoLanding() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-end gap-2">
-                    <span className="text-3xl md:text-4xl font-bold text-gray-900">{fmt((user as any)?.totalEarnings ?? 0)}</span>
-                    <span className="text-sm text-gray-500 mb-1">FCFA</span>
+                    <span className="text-3xl md:text-4xl font-bold text-foreground">{fmt((user as any)?.totalEarnings ?? 0)}</span>
+                    <span className="text-sm text-muted-foreground mb-1">FCFA</span>
                   </div>
                   <div className="flex items-center gap-1 mt-1 text-xs text-green-600">
                     <TrendingUp className="w-3 h-3" />
                     <span>Solde disponible</span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 mt-4">
-                    <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                      <p className="text-xs text-gray-500">Ce mois</p>
-                      <p className="text-lg font-bold text-gray-900">{fmt((user as any)?.monthlySpent ?? 0)} <span className="text-xs font-normal text-gray-500">FCFA</span></p>
+                    <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-border">
+                      <p className="text-xs text-muted-foreground">Ce mois</p>
+                      <p className="text-lg font-bold text-foreground">{fmt((user as any)?.monthlySpent ?? 0)} <span className="text-xs font-normal text-muted-foreground">FCFA</span></p>
                     </div>
-                    <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                      <p className="text-xs text-gray-500">Transactions</p>
+                    <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-border">
+                      <p className="text-xs text-muted-foreground">Transactions</p>
                       <p className="text-lg font-bold text-orange-600">{(user as any)?.totalTransactions ?? 0}</p>
                     </div>
                   </div>
@@ -1437,7 +1645,7 @@ export function GoLanding() {
 
               {/* Quick Actions */}
               <div>
-                <h3 className="text-base font-semibold text-gray-800 mb-3">Accès rapides</h3>
+                <h3 className="text-base font-semibold text-foreground mb-3">Accès rapides</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
                   <Card className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => {
                     try {
@@ -1452,13 +1660,13 @@ export function GoLanding() {
                       };
                       localStorage.setItem('expedition_form_in_progress', JSON.stringify(expeditionPrefill));
                     } catch (e) { console.error('Erreur préfill', e); }
-                    router.push('/pre-expedition?next=/expedition');
+                    router.push('/pre-expedition?next=/expedition/go');
                   }}>
                     <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-                      <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center group-hover:bg-orange-100 transition-colors">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/15 transition-colors">
                         <Send className="w-5 h-5 text-orange-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Nouvelle annonce</span>
+                      <span className="text-sm font-medium text-foreground">Nouvelle annonce</span>
                     </CardContent>
                   </Card>
 
@@ -1467,7 +1675,7 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
                         <FileText className="w-5 h-5 text-blue-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Mes annonces</span>
+                      <span className="text-sm font-medium text-foreground">Mes annonces</span>
                     </CardContent>
                   </Card>
 
@@ -1476,7 +1684,7 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
                         <MessageSquare className="w-5 h-5 text-green-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Réponses</span>
+                      <span className="text-sm font-medium text-foreground">Réponses</span>
                     </CardContent>
                   </Card>
 
@@ -1485,16 +1693,16 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center group-hover:bg-amber-100 transition-colors">
                         <Truck className="w-5 h-5 text-amber-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Livraisons</span>
+                      <span className="text-sm font-medium text-foreground">Livraisons</span>
                     </CardContent>
                   </Card>
 
                   <Card className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => setActiveTab('wallet')}>
                     <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-                      <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center group-hover:bg-orange-100 transition-colors">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/15 transition-colors">
                         <WalletIcon className="w-5 h-5 text-orange-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Wallet</span>
+                      <span className="text-sm font-medium text-foreground">Wallet</span>
                     </CardContent>
                   </Card>
 
@@ -1503,7 +1711,7 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center group-hover:bg-purple-100 transition-colors">
                         <UserCircle className="w-5 h-5 text-purple-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Profil</span>
+                      <span className="text-sm font-medium text-foreground">Profil</span>
                     </CardContent>
                   </Card>
 
@@ -1512,7 +1720,7 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center group-hover:bg-rose-100 transition-colors">
                         <MapPin className="w-5 h-5 text-rose-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Adresses</span>
+                      <span className="text-sm font-medium text-foreground">Adresses</span>
                     </CardContent>
                   </Card>
 
@@ -1521,7 +1729,7 @@ export function GoLanding() {
                       <div className="w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center group-hover:bg-teal-100 transition-colors">
                         <Contact className="w-5 h-5 text-teal-600" />
                       </div>
-                      <span className="text-sm font-medium text-gray-800">Contacts</span>
+                      <span className="text-sm font-medium text-foreground">Contacts</span>
                     </CardContent>
                   </Card>
                 </div>
@@ -1549,20 +1757,20 @@ export function GoLanding() {
                     ) : myAnnouncements.length === 0 ? (
                       <div className="text-center py-8">
                         <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">Aucune annonce</p>
-                        <p className="text-xs text-gray-400 mt-1">Publiez votre première annonce pour commencer</p>
+                        <p className="text-sm text-muted-foreground">Aucune annonce</p>
+                        <p className="text-xs text-muted-foreground mt-1">Publiez votre première annonce pour commencer</p>
                       </div>
                     ) : (
                       myAnnouncements.slice(0, 3).map((announcement) => (
-                        <div key={announcement.id} className="p-3 bg-gray-50 rounded-lg border hover:bg-gray-100 transition-colors cursor-pointer" onClick={() => { setSelectedAnnouncement(announcement); setDetailsOpen(true) }}>
+                        <div key={announcement.id} className="p-3 bg-muted rounded-lg border hover:bg-muted transition-colors cursor-pointer" onClick={() => { setSelectedAnnouncement(announcement); setDetailsOpen(true) }}>
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
                               <div className="flex items-center gap-2 mb-2">
-                                <span className="text-sm font-semibold text-gray-900">{announcement.title}</span>
+                                <span className="text-sm font-semibold text-foreground">{announcement.title}</span>
                                 <Badge variant="outline" className={
                                   announcement.status === 'PUBLISHED' ? 'bg-blue-100 text-blue-700 border-blue-300' :
                                     announcement.status === 'ASSIGNED' || announcement.status === 'IN_PROGRESS' ? 'bg-green-100 text-green-700 border-green-300' :
-                                      announcement.status === 'DELIVERED' || announcement.status === 'COMPLETED' ? 'bg-gray-100 text-gray-700 border-gray-300' :
+                                      announcement.status === 'DELIVERED' || announcement.status === 'COMPLETED' ? 'bg-muted text-foreground/90 border-border' :
                                         'bg-amber-100 text-amber-700 border-amber-300'
                                 }>
                                   {announcement.status === 'PUBLISHED' ? 'Publiée' :
@@ -1573,9 +1781,9 @@ export function GoLanding() {
                                 </Badge>
                               </div>
                               <div className="flex items-start gap-2">
-                                <Navigation className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+                                <Navigation className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
                                 <div className="space-y-1 flex-1">
-                                  <p className="text-xs text-gray-700">
+                                  <p className="text-xs text-foreground/90">
                                     <span className="font-medium">De:</span> {announcement.pickupAddress?.city || 'N/A'} → <span className="font-medium">À:</span> {announcement.deliveryAddress?.city || 'N/A'}
                                   </p>
                                 </div>
@@ -1598,16 +1806,16 @@ export function GoLanding() {
           )}
           {/* Livraisons Tab */}
           {activeTab === 'livraisons' && (
-            <section className="py-8 sm:py-12 bg-white min-h-[60vh]">
+            <section className="py-8 sm:py-12 bg-background min-h-[60vh]">
               <div className="max-w-7xl mx-auto">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Mes Livraisons</h2>
-                    <p className="text-sm text-gray-500 mt-1">Suivez vos livraisons en cours et passées</p>
+                    <h2 className="text-2xl font-bold text-foreground">Mes Livraisons</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Suivez vos livraisons en cours et passées</p>
                   </div>
                   <Button
                     className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold"
-                    onClick={() => router.push('/pre-expedition?next=/expedition')}
+                    onClick={() => router.push('/pre-expedition?next=/expedition/go')}
                   >
                     <Plus className="w-5 h-5 mr-2" />
                     Nouvelle annonce
@@ -1616,8 +1824,8 @@ export function GoLanding() {
                 <Card className="py-16">
                   <CardContent className="flex flex-col items-center justify-center text-center">
                     <Package className="w-12 h-12 text-gray-300 mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucune livraison</h3>
-                    <p className="text-sm text-gray-500 max-w-md">Vos livraisons actives apparaîtront ici. Publiez une annonce pour commencer.</p>
+                    <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucune livraison</h3>
+                    <p className="text-sm text-muted-foreground max-w-md">Vos livraisons actives apparaîtront ici. Publiez une annonce pour commencer.</p>
                   </CardContent>
                 </Card>
               </div>
@@ -1626,12 +1834,12 @@ export function GoLanding() {
 
           {/* Mes Adresses Tab */}
           {activeTab === 'adresses' && (
-            <section className="py-8 sm:py-12 bg-white min-h-[60vh]">
+            <section className="py-8 sm:py-12 bg-background min-h-[60vh]">
               <div className="max-w-3xl mx-auto">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Mes Adresses</h2>
-                    <p className="text-sm text-gray-500 mt-1">Gérez vos adresses de retrait et de livraison</p>
+                    <h2 className="text-2xl font-bold text-foreground">Mes Adresses</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Gérez vos adresses de retrait et de livraison</p>
                   </div>
                   <Button
                     className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold"
@@ -1646,26 +1854,26 @@ export function GoLanding() {
                   <Card className="py-16">
                     <CardContent className="flex flex-col items-center justify-center text-center">
                       <MapPinIcon className="w-12 h-12 text-gray-300 mb-4" />
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucune adresse enregistrée</h3>
-                      <p className="text-sm text-gray-500 max-w-md">Ajoutez vos adresses fréquentes pour gagner du temps lors de vos expéditions.</p>
+                      <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucune adresse enregistrée</h3>
+                      <p className="text-sm text-muted-foreground max-w-md">Ajoutez vos adresses fréquentes pour gagner du temps lors de vos expéditions.</p>
                     </CardContent>
                   </Card>
                 ) : (
                   <div className="space-y-3">
                     {savedAddresses.map((addr) => (
-                      <Card key={addr.id} className="border border-gray-200 hover:shadow-md transition-shadow">
+                      <Card key={addr.id} className="border border-border hover:shadow-md transition-shadow">
                         <CardContent className="p-4 flex items-start gap-4">
                           <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center flex-shrink-0">
                             <MapPinIcon className="w-5 h-5 text-orange-600" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-semibold text-gray-900">{addr.label}</span>
+                              <span className="font-semibold text-foreground">{addr.label}</span>
                               {addr.isDefault && (
                                 <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-[10px]">Par défaut</Badge>
                               )}
                             </div>
-                            <p className="text-sm text-gray-600">{addr.street}, {addr.city}</p>
+                            <p className="text-sm text-muted-foreground">{addr.street}, {addr.city}</p>
                           </div>
                           <Button
                             variant="ghost"
@@ -1686,12 +1894,12 @@ export function GoLanding() {
 
           {/* Contacts Tab */}
           {activeTab === 'contacts' && (
-            <section className="py-8 sm:py-12 bg-white min-h-[60vh]">
+            <section className="py-8 sm:py-12 bg-background min-h-[60vh]">
               <div className="max-w-3xl mx-auto">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Contacts</h2>
-                    <p className="text-sm text-gray-500 mt-1">Gérez vos destinataires fréquents</p>
+                    <h2 className="text-2xl font-bold text-foreground">Contacts</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Gérez vos destinataires fréquents</p>
                   </div>
                   <Button
                     className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold"
@@ -1702,36 +1910,46 @@ export function GoLanding() {
                   </Button>
                 </div>
 
-                {savedContacts.length === 0 ? (
+                {contactsLoading ? (
+                  <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+                ) : savedContacts.length === 0 ? (
                   <Card className="py-16">
                     <CardContent className="flex flex-col items-center justify-center text-center">
                       <Contact className="w-12 h-12 text-gray-300 mb-4" />
-                      <h3 className="text-lg font-semibold text-gray-700 mb-2">Aucun contact enregistré</h3>
-                      <p className="text-sm text-gray-500 max-w-md">Ajoutez vos destinataires fréquents pour les sélectionner rapidement lors de vos expéditions.</p>
+                      <h3 className="text-lg font-semibold text-foreground/90 mb-2">Aucun contact enregistré</h3>
+                      <p className="text-sm text-muted-foreground max-w-md">Ajoutez vos destinataires fréquents pour les sélectionner rapidement lors de vos expéditions.</p>
                     </CardContent>
                   </Card>
                 ) : (
                   <div className="space-y-3">
                     {savedContacts.map((contact) => (
-                      <Card key={contact.id} className="border border-gray-200 hover:shadow-md transition-shadow">
+                      <Card key={contact.id} className="border border-border hover:shadow-md transition-shadow">
                         <CardContent className="p-4 flex items-start gap-4">
                           <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex items-center justify-center flex-shrink-0">
                             <span className="text-white font-bold text-sm">{contact.firstName.charAt(0).toUpperCase()}{contact.lastName.charAt(0).toUpperCase()}</span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-semibold text-gray-900">{contact.firstName} {contact.lastName}</span>
+                              <span className="font-semibold text-foreground">{contact.firstName} {contact.lastName}</span>
                               {contact.isDefault && (
                                 <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-[10px]">Par défaut</Badge>
                               )}
                             </div>
-                            <p className="text-sm text-gray-600">{contact.phone}</p>
+                            <p className="text-sm text-muted-foreground">{contact.phone}</p>
                           </div>
                           <Button
                             variant="ghost"
                             size="icon"
                             className="text-red-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0"
-                            onClick={() => setSavedContacts(prev => prev.filter(c => c.id !== contact.id))}
+                            onClick={async () => {
+                              try {
+                                await deleteContact(contact.id)
+                                setSavedContacts(prev => prev.filter(c => c.id !== contact.id))
+                                toast.success('Contact supprimé')
+                              } catch {
+                                toast.error('Impossible de supprimer le contact')
+                              }
+                            }}
                           >
                             <X className="w-4 h-4" />
                           </Button>
@@ -1750,7 +1968,7 @@ export function GoLanding() {
                 <h2 className="text-2xl md:text-3xl font-bold">
                   {user?.clientId && user?.deliveryPersonId ? 'Basculer de profil' : 'Augmenter votre profil'}
                 </h2>
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   {user?.clientId && user?.deliveryPersonId
                     ? 'Vous avez les deux comptes. Basculez d\'un dashboard à l\'autre.'
                     : 'Créez un second profil pour accéder à plus de fonctionnalités.'}
@@ -1762,18 +1980,18 @@ export function GoLanding() {
 
                 {/* Freelancer — masqué si on a déjà un compte Freelancer */}
                 {!user?.deliveryPersonId && (
-                  <Card className="relative overflow-hidden border-2 border-gray-200 hover:border-orange-300 transition-all hover:shadow-xl cursor-pointer group">
+                  <Card className="relative overflow-hidden border-2 border-border hover:border-orange-300 transition-all hover:shadow-xl cursor-pointer group">
                     <CardContent className="p-6 flex flex-col items-center text-center space-y-4">
                       <div className="w-16 h-16 bg-gradient-to-br from-orange-600 to-red-500 rounded-2xl flex items-center justify-center">
                         <Crown className="w-8 h-8 text-white" />
                       </div>
                       <div>
-                        <h3 className="text-xl font-bold text-gray-900">Freelancer</h3>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <h3 className="text-xl font-bold text-foreground">Freelancer</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
                           Espace livreur. Accédez aux annonces, acceptez des missions et gagnez de l'argent.
                         </p>
                       </div>
-                      <div className="w-full space-y-2 text-sm text-gray-600">
+                      <div className="w-full space-y-2 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
                           <span>Toutes les annonces disponibles</span>
@@ -1798,13 +2016,20 @@ export function GoLanding() {
                   </Card>
                 )}
 
-                {/* Message si on a déjà les 2 comptes */}
+                {/* Switch si on a déjà les 2 comptes */}
                 {user?.clientId && user?.deliveryPersonId && (
-                  <div className="md:col-span-2 text-center py-8">
-                    <div className="inline-flex items-center gap-2 bg-orange-50 text-orange-700 px-4 py-2 rounded-lg text-sm font-medium">
+                  <div className="md:col-span-2 flex flex-col items-center gap-4 py-8">
+                    <div className="inline-flex items-center gap-2 bg-primary/10 text-orange-700 px-4 py-2 rounded-lg text-sm font-medium">
                       <CheckCircle2 className="w-4 h-4" />
-                      Vous avez les deux profils. Utilisez le bouton ci-dessus pour basculer.
+                      Vous avez les deux profils.
                     </div>
+                    <Button
+                      className="bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white h-12 px-8 text-base font-semibold"
+                      onClick={() => router.push('/freelancer')}
+                    >
+                      <Crown className="w-4 h-4 mr-2" />
+                      Basculer vers Freelancer
+                    </Button>
                   </div>
                 )}
               </div>
@@ -1829,25 +2054,24 @@ export function GoLanding() {
                     <span className="text-4xl md:text-5xl font-bold">{walletShowBalance ? walletData.balance.toLocaleString() : '•••••'}</span>
                     <span className="text-sm text-orange-100 mb-2">FCFA</span>
                   </div>
-                  <div className="flex items-center gap-4 mt-4">
-                    <div className="flex-1"><p className="text-xs text-orange-100">Ce mois</p><p className="text-lg font-bold">{walletShowBalance ? walletData.thisMonth.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
-                    <div className="flex-1"><p className="text-xs text-orange-100">En attente</p><p className="text-lg font-bold">{walletShowBalance ? walletData.pending.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
-                    <div className="flex items-center gap-1 text-xs text-green-200"><TrendingDown className="w-3 h-3" /><span>{walletShowBalance ? '-26' : '•'}% vs mois dernier</span></div>
-                  </div>
+                    <div className="flex items-center gap-4 mt-4">
+                      <div className="flex-1"><p className="text-xs text-orange-100">Réservé</p><p className="text-lg font-bold">{walletShowBalance ? walletData.pending.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
+                      <div className="flex-1"><p className="text-xs text-orange-100">Dépenses</p><p className="text-lg font-bold">{walletShowBalance ? walletData.totalSpent.toLocaleString() : '••••'} <span className="text-xs font-normal text-orange-100">FCFA</span></p></div>
+                    </div>
                 </CardContent>
               </Card>
               <div className="grid grid-cols-2 gap-3">
                 <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-gradient-to-br from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white border-0" onClick={() => { setWalletRechargeMethod('momo'); setWalletShowRechargeDialog(true) }}>
                   <Plus className="w-6 h-6" /><span className="text-sm font-semibold">Recharger</span><span className="text-[10px] text-orange-100">Mobile Money</span>
                 </Button>
-                <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-white border-2 border-orange-200 text-orange-600 hover:bg-orange-50" onClick={() => { setWalletRechargeMethod('bank'); setWalletShowRechargeDialog(true) }}>
+                <Button className="h-auto py-4 flex flex-col items-center gap-2 bg-card border-2 border-orange-200 text-orange-600 hover:bg-primary/10" onClick={() => { setWalletRechargeMethod('bank'); setWalletShowRechargeDialog(true) }}>
                   <Building2 className="w-6 h-6" /><span className="text-sm font-semibold">Recharger</span><span className="text-[10px]">Via compte bancaire</span>
                 </Button>
               </div>
               <div className="grid grid-cols-3 gap-3">
-                {[{ label: 'Total dépenses', value: walletData.totalSpent, sub: 'FCFA', color: 'text-orange-600' }, { label: 'Mois dernier', value: walletData.lastMonth, sub: 'Déc 2024', color: 'text-muted-foreground' }, { label: 'En attente', value: walletData.pending, sub: 'FCFA', color: 'text-amber-600' }].map(s => (
+                {[{ label: 'Total dépenses', value: walletData.totalSpent, sub: 'FCFA', color: 'text-orange-600' }, { label: 'Solde', value: walletData.balance, sub: 'FCFA', color: 'text-muted-foreground' }, { label: 'En attente', value: walletData.pending, sub: 'FCFA', color: 'text-amber-600' }].map(s => (
                   <Card key={s.label} className="flex flex-col">
-                    <CardHeader className="pb-2 px-3 py-3"><CardDescription className="text-[10px] text-gray-500">{s.label}</CardDescription><CardTitle className={cn('text-lg', s.color)}>{s.value.toLocaleString()}</CardTitle></CardHeader>
+                    <CardHeader className="pb-2 px-3 py-3"><CardDescription className="text-[10px] text-muted-foreground">{s.label}</CardDescription><CardTitle className={cn('text-lg', s.color)}>{s.value.toLocaleString()}</CardTitle></CardHeader>
                     <CardContent className="px-3 pb-3 mt-auto"><div className={cn('flex items-center text-[10px]', s.color)}><Clock className="w-3 h-3 mr-1" /><span>{s.sub}</span></div></CardContent>
                   </Card>
                 ))}
@@ -1857,19 +2081,23 @@ export function GoLanding() {
                   <CardTitle className="text-lg flex items-center gap-2"><Clock className="w-5 h-5 text-orange-500" />Transactions</CardTitle>
                   <div className="flex gap-2 mt-2">
                     {([{ key: 'all' as const, label: 'Toutes' }, { key: 'credit' as const, label: 'Recharges' }, { key: 'debit' as const, label: 'Dépenses' }]).map(f => (
-                      <button key={f.key} onClick={() => setWalletActiveFilter(f.key)} className={cn('px-3 py-1.5 rounded-full text-xs font-medium transition-colors', walletActiveFilter === f.key ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}>{f.label}</button>
+                      <button key={f.key} onClick={() => setWalletActiveFilter(f.key)} className={cn('px-3 py-1.5 rounded-full text-xs font-medium transition-colors', walletActiveFilter === f.key ? 'bg-orange-500 text-white' : 'bg-muted text-muted-foreground hover:bg-muted')}>{f.label}</button>
                     ))}
                   </div>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                    {walletFilteredTxns.map(txn => (
-                      <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+                    {walletLoading ? (
+                      <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
+                    ) : walletFilteredTxns.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-8">Aucune transaction</p>
+                    ) : walletFilteredTxns.map(txn => (
+                      <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted transition-colors">
                         <div className="flex items-center gap-3">
                           <div className={cn('w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0', txn.type === 'credit' ? 'bg-green-100' : 'bg-red-100')}>
                             {txn.type === 'credit' ? <ArrowDownLeft className="w-5 h-5 text-green-600" /> : <ArrowUpRight className="w-5 h-5 text-red-500" />}
                           </div>
-                          <div className="min-w-0"><p className="text-sm font-medium text-gray-900 truncate">{txn.label}</p><p className="text-xs text-gray-500">{txn.date}</p></div>
+                          <div className="min-w-0"><p className="text-sm font-medium text-foreground truncate">{txn.label}</p><p className="text-xs text-muted-foreground">{txn.date}</p></div>
                         </div>
                         <div className="text-right flex-shrink-0 ml-3">
                           <p className={cn('text-sm font-bold', txn.type === 'credit' ? 'text-green-600' : 'text-red-500')}>{txn.type === 'credit' ? '+' : '-'}{txn.amount.toLocaleString()} FCFA</p>
@@ -1884,10 +2112,10 @@ export function GoLanding() {
                   </div>
                 </CardContent>
               </Card>
-              <Card className="border-orange-100 bg-orange-50/50">
+              <Card className="border-orange-100 bg-primary/10/50">
                 <CardContent className="p-4 flex items-start gap-3">
                   <Shield className="w-5 h-5 text-orange-500 mt-0.5 flex-shrink-0" />
-                  <div><p className="text-sm font-semibold text-gray-900">Sécurité de votre Wallet</p><p className="text-xs text-gray-600 mt-1">Vos fonds sont protégés. Les recharges sont traitées sous 24h ouvrables. Montant minimum : 500 FCFA.</p></div>
+                  <div><p className="text-sm font-semibold text-foreground">Sécurité de votre Wallet</p><p className="text-xs text-muted-foreground mt-1">Vos fonds sont protégés. Les recharges sont traitées sous 24h ouvrables. Montant minimum : 500 FCFA.</p></div>
                 </CardContent>
               </Card>
             </div>
@@ -1898,7 +2126,7 @@ export function GoLanding() {
               {!profilShowContent ? (
                 <div className="flex flex-col items-center justify-center py-20 animate-pulse">
                   <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-gray-500 font-medium">Chargement de votre profil...</p>
+                  <p className="text-muted-foreground font-medium">Chargement de votre profil...</p>
                 </div>
               ) : (
                 <>
@@ -1924,17 +2152,17 @@ export function GoLanding() {
                     <CardContent className="space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {[
-                          { id: 'p-lastName', label: 'Nom', key: 'lastName' as const, icon: <User className="w-5 h-5 text-gray-400" />, type: 'text' },
-                          { id: 'p-firstName', label: 'Prénom', key: 'firstName' as const, icon: <User className="w-5 h-5 text-gray-400" />, type: 'text' },
-                          { id: 'p-email', label: 'Email', key: 'email' as const, icon: <Mail className="w-5 h-5 text-gray-400" />, type: 'email' },
-                          { id: 'p-phone', label: 'Téléphone', key: 'phone' as const, icon: <Phone className="w-5 h-5 text-gray-400" />, type: 'tel' },
-                          { id: 'p-nationalId', label: 'Numéro CNI', key: 'nationalId' as const, icon: <CreditCard className="w-5 h-5 text-gray-400" />, type: 'text' },
+                          { id: 'p-lastName', label: 'Nom', key: 'lastName' as const, icon: <User className="w-5 h-5 text-muted-foreground" />, type: 'text' },
+                          { id: 'p-firstName', label: 'Prénom', key: 'firstName' as const, icon: <User className="w-5 h-5 text-muted-foreground" />, type: 'text' },
+                          { id: 'p-email', label: 'Email', key: 'email' as const, icon: <Mail className="w-5 h-5 text-muted-foreground" />, type: 'email' },
+                          { id: 'p-phone', label: 'Téléphone', key: 'phone' as const, icon: <Phone className="w-5 h-5 text-muted-foreground" />, type: 'tel' },
+                          { id: 'p-nationalId', label: 'Numéro CNI', key: 'nationalId' as const, icon: <CreditCard className="w-5 h-5 text-muted-foreground" />, type: 'text' },
                         ].map(f => (
                           <div key={f.id}>
                             <Label htmlFor={f.id}>{f.label} {profilIsEditing && <span className="text-red-500">*</span>}</Label>
                             {profilIsEditing
                               ? <Input id={f.id} type={f.type} value={editedData[f.key]} onChange={e => setEditedData({ ...editedData, [f.key]: e.target.value })} className="mt-1" />
-                              : <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg mt-1">{f.icon}<span className="font-medium">{(clientData as any)[f.key] || 'Non renseigné'}</span></div>
+                              : <div className="flex items-center gap-2 p-3 bg-muted rounded-lg mt-1">{f.icon}<span className="font-medium">{(clientData as any)[f.key] || 'Non renseigné'}</span></div>
                             }
                           </div>
                         ))}
@@ -1948,10 +2176,10 @@ export function GoLanding() {
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg mt-1 relative pr-10 min-h-[52px]">
-                              <Lock className="w-5 h-5 text-gray-400 shrink-0" />
+                            <div className="flex items-center gap-2 p-3 bg-muted rounded-lg mt-1 relative pr-10 min-h-[52px]">
+                              <Lock className="w-5 h-5 text-muted-foreground shrink-0" />
                               <span className="font-medium truncate">{profilShowPassword ? clientData.password : '********'}</span>
-                              <button type="button" onClick={() => setProfilShowPassword(!profilShowPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-orange-500">
+                              <button type="button" onClick={() => setProfilShowPassword(!profilShowPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-orange-500">
                                 {profilShowPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                               </button>
                             </div>
@@ -1974,7 +2202,7 @@ export function GoLanding() {
                   <Card>
                     <CardHeader><CardTitle className="flex items-center gap-2"><Settings className="w-5 h-5 text-orange-600" />Actions du compte</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                      <Button onClick={() => setProfilIsEditing(true)} variant="outline" className="w-full justify-start h-12 border-2 border-orange-200 hover:bg-orange-50 text-orange-700">
+                      <Button onClick={() => setProfilIsEditing(true)} variant="outline" className="w-full justify-start h-12 border-2 border-orange-200 hover:bg-primary/10 text-orange-700">
                         <Edit className="w-5 h-5 mr-3" />Modifier mon compte
                       </Button>
                       <Button onClick={logout} variant="outline" className="w-full justify-start h-12 border-2 border-blue-200 hover:bg-blue-50 text-blue-700">
@@ -1995,7 +2223,7 @@ export function GoLanding() {
                           </div>
                         </CardHeader>
                         <CardContent>
-                          <p className="text-gray-600 mb-6">Êtes-vous sûr ? Toutes vos données seront définitivement perdues.</p>
+                          <p className="text-muted-foreground mb-6">Êtes-vous sûr ? Toutes vos données seront définitivement perdues.</p>
                           <div className="flex gap-3">
                             <Button onClick={() => setProfilShowDeleteDialog(false)} variant="outline" className="flex-1">Non</Button>
                             <Button onClick={handleProfilDelete} disabled={profilIsLoading} className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 text-white">
@@ -2010,8 +2238,54 @@ export function GoLanding() {
               )}
             </div>
           )}
+
+            {/* ── Tab: Support ── */}
+            {activeTab === 'support' && (
+              <SupportHub
+                role="CLIENT"
+                actorId={user?.actorId || user?.clientId || user?.id || ''}
+                tenantId={user?.tenantId || ''}
+                prefill={{
+                  ...supportPrefill,
+                  platform: supportPrefill.platform || 'GO',
+                }}
+              />
+            )}
+
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
+
+      {/* ── Bottom nav mobile ── */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border safe-area-pb">
+        <div className="grid grid-cols-5 h-16">
+          {[
+            { tab: 'accueil', icon: Home, label: 'Accueil' },
+            { tab: 'annonces', icon: Megaphone, label: 'Annonces' },
+            { tab: 'livraisons', icon: Truck, label: 'Livraisons' },
+            { tab: 'wallet', icon: WalletIcon, label: 'Wallet' },
+            { tab: 'profil', icon: UserCircle, label: 'Profil' },
+          ].map(item => {
+            const Icon = item.icon
+            const active = activeTab === item.tab
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => setActiveTab(item.tab)}
+                className={cn(
+                  'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
+                  active ? 'text-orange-600' : 'text-muted-foreground',
+                )}
+              >
+                <Icon className={cn('w-5 h-5', active && 'text-orange-500')} />
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
       {/* Dialog Recharge Wallet */}
       <Dialog open={walletShowRechargeDialog} onOpenChange={setWalletShowRechargeDialog}>
@@ -2021,23 +2295,23 @@ export function GoLanding() {
             <DialogDescription>{walletRechargeMethod === 'momo' ? 'Effectuez une recharge via Mobile Money' : 'Effectuez une recharge via virement bancaire'}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="flex items-center gap-3 p-3 bg-orange-50 rounded-lg border border-orange-100">
-              {walletRechargeMethod === 'momo' ? <><Smartphone className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-gray-900">Mobile Money</p><p className="text-xs text-gray-500">MTN / Moov / Orange Money</p></div></>
-                : <><Building2 className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-gray-900">Virement bancaire</p><p className="text-xs text-gray-500">Depuis votre compte bancaire</p></div></>}
+            <div className="flex items-center gap-3 p-3 bg-primary/10 rounded-lg border border-orange-100">
+              {walletRechargeMethod === 'momo' ? <><Smartphone className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-foreground">Mobile Money</p><p className="text-xs text-muted-foreground">MTN / Moov / Orange Money</p></div></>
+                : <><Building2 className="w-6 h-6 text-orange-500" /><div><p className="text-sm font-semibold text-foreground">Virement bancaire</p><p className="text-xs text-muted-foreground">Depuis votre compte bancaire</p></div></>}
             </div>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-500">Solde actuel</span>
+              <span className="text-muted-foreground">Solde actuel</span>
               <span className="font-bold text-green-600">{walletData.balance.toLocaleString()} FCFA</span>
             </div>
             <div>
               <Label htmlFor="w-amount" className="text-sm font-medium">Montant (FCFA)</Label>
               <Input id="w-amount" type="number" placeholder="Entrez le montant" value={walletRechargeAmount} onChange={e => setWalletRechargeAmount(e.target.value)} min={500} className="mt-1.5" />
-              <p className="text-[10px] text-gray-400 mt-1">Minimum : 500 FCFA</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Minimum : 500 FCFA</p>
             </div>
             <div className="flex gap-2">
               {[1000, 5000, 10000, 20000].map(amount => (
                 <button key={amount} onClick={() => setWalletRechargeAmount(String(amount))}
-                  className={cn('flex-1 py-2 rounded-lg text-xs font-medium border transition-colors', walletRechargeAmount === String(amount) ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-700 border-gray-200 hover:border-orange-300')}>
+                  className={cn('flex-1 py-2 rounded-lg text-xs font-medium border transition-colors', walletRechargeAmount === String(amount) ? 'bg-orange-500 text-white border-orange-500' : 'bg-card text-foreground/90 border-border hover:border-orange-300')}>
                   {amount >= 1000 ? `${amount / 1000}k` : amount}
                 </button>
               ))}
@@ -2180,19 +2454,38 @@ export function GoLanding() {
             <Button variant="outline" onClick={() => setShowAddContactDialog(false)}>Annuler</Button>
             <Button
               className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"
-              onClick={() => {
+              onClick={async () => {
                 if (!newContact.lastName || !newContact.firstName || !newContact.email || !newContact.phone) {
                   toast.error('Veuillez remplir tous les champs')
                   return
                 }
-                setSavedContacts(prev => [...prev, {
-                  id: Date.now().toString(),
-                  ...newContact,
-                  isDefault: savedContacts.length === 0,
-                }])
-                setNewContact({ lastName: '', firstName: '', phone: '', email: '' })
-                setShowAddContactDialog(false)
-                toast.success('Contact ajouté avec succès')
+                const userId = user?.clientId || user?.id
+                if (!userId) {
+                  toast.error('Utilisateur non identifié')
+                  return
+                }
+                try {
+                  const created = await createContact({
+                    userId,
+                    firstName: newContact.firstName,
+                    lastName: newContact.lastName,
+                    email: newContact.email,
+                    phone: newContact.phone,
+                  })
+                  setSavedContacts(prev => [...prev, {
+                    id: created.id,
+                    firstName: created.firstName,
+                    lastName: created.lastName,
+                    phone: created.phone || '',
+                    email: created.email,
+                    isDefault: prev.length === 0,
+                  }])
+                  setNewContact({ lastName: '', firstName: '', phone: '', email: '' })
+                  setShowAddContactDialog(false)
+                  toast.success('Contact ajouté avec succès')
+                } catch {
+                  toast.error('Impossible d’ajouter le contact')
+                }
               }}
             >
               Enregistrer
@@ -2201,6 +2494,7 @@ export function GoLanding() {
         </DialogContent>
       </Dialog>
 
+      <FloatingChatWidget />
     </div>
   )
 }

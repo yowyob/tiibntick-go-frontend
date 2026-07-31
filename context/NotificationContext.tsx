@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, ReactNode } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 type NotificationOptions = {
   title?: string;
@@ -15,9 +16,14 @@ type NotificationContextValue = {
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
+  const { toast } = useToast();
+
   const showNotification = (opts: NotificationOptions) => {
-    // minimal stub: use console for now
-    console.log("Notification:", opts);
+    toast({
+      title: opts.title || (opts.type === "error" ? "Erreur" : "Notification"),
+      description: opts.message,
+      variant: opts.type === "error" ? "destructive" : "default",
+    });
   };
 
   return (
@@ -29,7 +35,15 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
 
 export const useNotification = () => {
   const ctx = useContext(NotificationContext);
-  if (!ctx) return { showNotification: (opts: NotificationOptions) => console.log("Notification:", opts) };
+  if (!ctx) {
+    return {
+      showNotification: (opts: NotificationOptions) => {
+        if (typeof window !== "undefined") {
+          console.warn("NotificationProvider missing:", opts);
+        }
+      },
+    };
+  }
   return ctx;
 };
 

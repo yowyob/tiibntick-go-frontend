@@ -1,5 +1,6 @@
 'use client'
 
+import { useT } from '@/context/I18nContext'
 import { useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { Moon, Sun } from 'lucide-react'
@@ -13,6 +14,8 @@ type ThemeToggleProps = {
 }
 
 export function ThemeToggle({ className, size = 'icon' }: ThemeToggleProps) {
+  const tr = useT()
+  const t = useT()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
 
@@ -33,10 +36,15 @@ export function ThemeToggle({ className, size = 'icon' }: ThemeToggleProps) {
         variant="ghost"
         size={size === 'icon' ? 'icon' : size}
         className={cn('relative shrink-0 text-muted-foreground', className)}
-        aria-label="Changer de thème"
-        disabled
+        aria-label={t('theme_toggle.changer_de_theme')}
+        // Pas d'attribut `disabled` ici : le navigateur restaure l'état des champs au rechargement et le retire avant
+        // l'hydratation, ce qui provoque un avertissement. Le bouton est simplement inerte jusqu'au montage.
+        aria-disabled
+        tabIndex={-1}
+        data-pending
+        suppressHydrationWarning
       >
-        <Sun className="h-5 w-5 opacity-40" />
+        <Sun className="pointer-events-none h-5 w-5 opacity-40" />
       </Button>
     )
   }
@@ -47,7 +55,7 @@ export function ThemeToggle({ className, size = 'icon' }: ThemeToggleProps) {
       variant="ghost"
       size={size === 'icon' ? 'icon' : size}
       onClick={toggle}
-      aria-label={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+      aria-label={isDark ? tr('theme_toggle.passer_en_mode_clair') : tr('theme_toggle.passer_en_mode_sombre')}
       className={cn(
         'relative shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent hover:border-border',
         className

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { begin, end } from '@/lib/client/activity'
 
 /**
  * Browser → same-origin Core gateway (avoids Core CORS 403 on preflight).
@@ -17,9 +18,13 @@ const axiosInstance = axios.create({
   timeout: 120000,
 })
 
+type Tracked = { _trackId?: number }
+
 axiosInstance.interceptors.request.use(
   (config) => {
     if (typeof window !== 'undefined') {
+      // Alimente l'animation d'attente longue (plus de 5 s) pour TOUTE requête, lecture ou écriture.
+      ;(config as typeof config & Tracked)._trackId = begin(String(config.method || 'get').toLowerCase() !== 'get')
       const token = localStorage.getItem('token')
       if (token) {
         config.headers.set('Authorization', `Bearer ${token.trim()}`)
@@ -57,6 +62,18 @@ function flushQueue(token: string | null) {
   waitQueue = []
 }
 
+// Premier maillon des réponses : la requête n'est plus « en cours », qu'elle réussisse ou échoue.
+axiosInstance.interceptors.response.use(
+  (response) => {
+    end((response.config as Tracked | undefined)?._trackId)
+    return response
+  },
+  (error) => {
+    end((error?.config as Tracked | undefined)?._trackId)
+    return Promise.reject(error)
+  },
+)
+
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -70,8 +87,8 @@ axiosInstance.interceptors.response.use(
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       localStorage.removeItem('refreshToken')
-      if (window.location.pathname !== '/connexion' && window.location.pathname !== '/') {
-        window.location.href = '/connexion'
+      if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
+        window.location.href = '/login'
       }
       return Promise.reject(error)
     }
@@ -103,8 +120,8 @@ axiosInstance.interceptors.response.use(
         localStorage.removeItem('token')
         localStorage.removeItem('user')
         localStorage.removeItem('refreshToken')
-        if (window.location.pathname !== '/connexion' && window.location.pathname !== '/') {
-          window.location.href = '/connexion'
+        if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
+          window.location.href = '/login'
         }
         return Promise.reject(error)
       }

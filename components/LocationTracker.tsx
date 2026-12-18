@@ -65,45 +65,54 @@ export default function LocationTracker() {
             }
         );
 
-        // Then start continuous watching with more generous settings
-        watchId.current = navigator.geolocation.watchPosition(
-            async (position) => {
-                const { latitude, longitude } = position.coords;
-                await sendLocation(latitude, longitude, deliveryPersonId);
-            },
-            (error) => {
-                console.error('Geolocation watch error:', error.message,
-                    '- Code:', error.code,
-                    '(1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT)');
-
-                // If permission denied, stop trying
-                if (error.code === error.PERMISSION_DENIED) {
-                    if (watchId.current !== null) {
-                        navigator.geolocation.clearWatch(watchId.current);
-                        watchId.current = null;
-                    }
-                    return;
-                }
-
-                // For timeout or unavailable: retry after a delay
-                if (retryTimeoutId.current) clearTimeout(retryTimeoutId.current);
-                retryTimeoutId.current = setTimeout(() => {
-                    // Attempt a fresh single position grab
-                    navigator.geolocation.getCurrentPosition(
-                        async (pos) => {
-                            await sendLocation(pos.coords.latitude, pos.coords.longitude, deliveryPersonId);
-                        },
-                        () => { /* silently fail on retry */ },
-                        { enableHighAccuracy: false, timeout: 30000, maximumAge: 120000 }
-                    );
-                }, 10000);
-            },
-            {
-                enableHighAccuracy: true,
-                timeout: 30000,      // 30s timeout (much more generous)
-                maximumAge: 10000    // Accept position up to 10s old
+        // Continuous watching. A machine without GPS (desktop, Linux without a location provider) answers
+        // POSITION_UNAVAILABLE to a high-accuracy request: fall back once to network accuracy, and if that
+        // fails too, stop watching and look again rarely instead of failing in a loop.
+        let warned = false;
+        const stopWatch = () => {
+            if (watchId.current !== null) {
+                navigator.geolocation.clearWatch(watchId.current);
+                watchId.current = null;
             }
-        );
+        };
+        const scheduleRetry = (delayMs: number) => {
+            if (retryTimeoutId.current) clearTimeout(retryTimeoutId.current);
+            retryTimeoutId.current = setTimeout(() => startWatch(false), delayMs);
+        };
+        const startWatch = (highAccuracy: boolean) => {
+            stopWatch();
+            watchId.current = navigator.geolocation.watchPosition(
+                async (position) => {
+                    const { latitude, longitude } = position.coords;
+                    await sendLocation(latitude, longitude, deliveryPersonId);
+                },
+                (error) => {
+                    if (!warned) {
+                        warned = true;
+                        console.warn('Geolocation watch error:', error.message,
+                            '- Code:', error.code,
+                            '(1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT)');
+                    }
+                    // Permission refused: nothing to retry.
+                    if (error.code === error.PERMISSION_DENIED) {
+                        stopWatch();
+                        return;
+                    }
+                    if (highAccuracy) {
+                        startWatch(false);
+                        return;
+                    }
+                    stopWatch();
+                    scheduleRetry(error.code === error.TIMEOUT ? 15_000 : 120_000);
+                },
+                {
+                    enableHighAccuracy: highAccuracy,
+                    timeout: highAccuracy ? 30000 : 60000,
+                    maximumAge: highAccuracy ? 10000 : 120000,
+                }
+            );
+        };
+        startWatch(true);
 
         return () => {
             if (watchId.current !== null) {

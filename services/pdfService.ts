@@ -1,9 +1,8 @@
+import { translate } from '@/lib/i18n/global'
 /**
  * @file services/pdfService.ts
  * @description Generates a professional delivery receipt matching the official design.
  */
-import jsPDF from "jspdf";
-import OriginalQRCode from "qrcode";
 
 const APP_NAME = "TiiBnTick";
 const BRAND_ORANGE = [249, 115, 22]; // RGB for #F97316
@@ -17,6 +16,9 @@ export const pdfService = {
         selectedMethod: string,
     ) => {
         try {
+            // jspdf et qrcode ne sont chargés qu'au moment de produire le bordereau, pas avec la page.
+            const { default: jsPDF } = await import("jspdf");
+            const { default: OriginalQRCode } = await import("qrcode");
             const pdf = new jsPDF("p", "mm", "a4");
             const pageWidth = pdf.internal.pageSize.getWidth();
             const margin = 15;
@@ -49,7 +51,7 @@ export const pdfService = {
                 pdf.setFont("helvetica", "normal");
                 pdf.setTextColor(60, 60, 60);
                 const valueX = x + pdf.getTextWidth(`${label}: `) + 1;
-                pdf.text(String(value || "N/A"), valueX, yPos);
+                pdf.text(String(value || translate('freelancer.n_a')), valueX, yPos);
             };
 
             const addGridFieldForLongText = (
@@ -73,7 +75,7 @@ export const pdfService = {
 
                 // Split text to fit width
                 const lines = pdf.splitTextToSize(
-                    String(value || "N/A"),
+                    String(value || translate('freelancer.n_a')),
                     availableWidth,
                 );
                 pdf.text(lines, valueX, yPos);
@@ -95,7 +97,7 @@ export const pdfService = {
             pdf.setFontSize(9);
             pdf.setFont("helvetica", "normal");
             pdf.setTextColor(120, 120, 120);
-            pdf.text("Votre solution de livraison de confiance", margin, y);
+            pdf.text(translate('services.pdfservice.votre_solution_de_livraison_de'), margin, y);
 
             // QR Code (Top Right)
             const qrDataURL = await OriginalQRCode.toDataURL(trackingNumber, {
@@ -115,7 +117,7 @@ export const pdfService = {
             pdf.setTextColor(0, 0, 0);
             pdf.setFont("helvetica", "bold");
             pdf.setFontSize(11);
-            pdf.text("Bordereau d'Expédition", pageWidth - margin - 32, 17, {
+            pdf.text(translate('services.pdfservice.bordereau_d_expedition'), pageWidth - margin - 32, 17, {
                 align: "right",
             });
 
@@ -142,7 +144,7 @@ export const pdfService = {
             let senderY = startYInter;
             senderY +=
                 addGridFieldForLongText(
-                    "Expéditeur",
+                    translate('expedition.paymentstepexpedition.expediteur'),
                     allData.senderName || `${allData.senderLastName || ''} ${allData.senderFirstName || ''}`.trim(),
                     margin,
                     senderY,
@@ -150,7 +152,7 @@ export const pdfService = {
                 ) + 2;
             senderY +=
                 addGridFieldForLongText(
-                    "Téléphone",
+                    translate('admin.telephone'),
                     allData.senderPhone,
                     margin,
                     senderY,
@@ -158,7 +160,7 @@ export const pdfService = {
                 ) + 2;
             senderY +=
                 addGridFieldForLongText(
-                    "Dépôt",
+                    translate('services.pdfservice.depot'),
                     allData.departurePointName,
                     margin,
                     senderY,
@@ -170,14 +172,14 @@ export const pdfService = {
             recipientY +=
                 addGridFieldForLongText(
                     "Destinataire",
-                    allData.recipientName || `${allData.recipientFirstName || ''} ${allData.recipientLastName || ''}`.trim() || 'N/A',
+                    allData.recipientName || `${allData.recipientFirstName || ''} ${allData.recipientLastName || ''}`.trim() || translate('freelancer.n_a'),
                     col2X,
                     recipientY,
                     colWidth,
                 ) + 2;
             recipientY +=
                 addGridFieldForLongText(
-                    "Téléphone",
+                    translate('admin.telephone'),
                     allData.recipientPhone,
                     col2X,
                     recipientY,
@@ -195,19 +197,19 @@ export const pdfService = {
             y = Math.max(senderY, recipientY) + 5;
 
             // --- 3. DÉTAILS DU COLIS ---
-            addSectionTitle("Détails du colis");
+            addSectionTitle(translate('livraison.id.suivi.details_du_colis'));
             const startYPackage = y;
 
             // We calculate Designation height first
-            const designHeight = addGridFieldForLongText('Désignation', allData.designation, margin, y, 120);
+            const designHeight = addGridFieldForLongText(translate('freelancer.designation'), allData.designation, margin, y, 120);
             y += designHeight + 2; // Move Y down by the height of the designation
 
             y += addGridFieldForLongText('Poids', `${allData.weight} kg`, margin, y, 120) + 2;
 
             let caracteristiques = [];
             if (allData.isFragile) caracteristiques.push("Fragile");
-            if (allData.isPerishable) caracteristiques.push("Périssable");
-            const specHeight = addGridFieldForLongText('Spécificités', caracteristiques.join(', ') || 'Aucune', margin, y, 120);
+            if (allData.isPerishable) caracteristiques.push(translate('expedition.formulairecolisexpedition.perissable'));
+            const specHeight = addGridFieldForLongText(translate('services.pdfservice.specificites'), caracteristiques.join(', ') || translate('services.pdfservice.aucune'), margin, y, 120);
 
             // Handle Image (Fixed position relative to start of section)
             if (allData.photo) {
@@ -220,33 +222,36 @@ export const pdfService = {
             y = Math.max(y + specHeight + 10, startYPackage + 45);
 
             // --- 4. RÉCAPITULATIF FINANCIER ---
-            addSectionTitle("Récapitulatif Financier");
+            // Mode devis : aucun prix n'est connu à l'envoi (les livreurs le proposeront) — on n'imprime pas un faux « 0 FCFA ».
+            if (!allData.noPrice) {
+                addSectionTitle(translate('services.pdfservice.recapitulatif_financier'));
 
-            const addFinanceRow = (label: string, value: number, isBold = false) => {
-                pdf.setFont("helvetica", isBold ? "bold" : "normal");
-                pdf.setFontSize(isBold ? 11 : 9);
-                pdf.setTextColor(0, 0, 0);
-                pdf.text(label, margin, y);
-                pdf.text(`${value.toLocaleString()} FCFA`, pageWidth - margin, y, {
-                    align: "right",
-                });
-                y += 6;
-            };
+                const addFinanceRow = (label: string, value: number, isBold = false) => {
+                    pdf.setFont("helvetica", isBold ? "bold" : "normal");
+                    pdf.setFontSize(isBold ? 11 : 9);
+                    pdf.setTextColor(0, 0, 0);
+                    pdf.text(label, margin, y);
+                    pdf.text(`${value.toLocaleString()} FCFA`, pageWidth - margin, y, {
+                        align: "right",
+                    });
+                    y += 6;
+                };
 
-            addFinanceRow("Coût de base", allData.basePrice || 0);
-            addFinanceRow("Frais de trajet", allData.travelPrice || 0);
-            if (operatorFee > 0) addFinanceRow("Frais transaction", operatorFee);
+                addFinanceRow(translate('expedition.paymentstepexpedition.cout_de_base'), allData.basePrice || 0);
+                addFinanceRow("Frais de trajet", allData.travelPrice || 0);
+                if (operatorFee > 0) addFinanceRow("Frais transaction", operatorFee);
 
-            y += 2;
-            pdf.setDrawColor(200, 200, 200);
-            pdf.line(margin, y, pageWidth - margin, y);
-            y += 8;
+                y += 2;
+                pdf.setDrawColor(200, 200, 200);
+                pdf.line(margin, y, pageWidth - margin, y);
+                y += 8;
 
-            const totalLabel =
-                selectedMethod === "recipient"
-                    ? "Total à payer par le Destinataire"
-                    : "Total payé par l'Expéditeur";
-            addFinanceRow(totalLabel, totalPrice, true);
+                const totalLabel =
+                    selectedMethod === "recipient"
+                        ? translate('services.pdfservice.total_a_payer_par_le')
+                        : translate('services.pdfservice.total_paye_par_l_expediteur');
+                addFinanceRow(totalLabel, totalPrice, true);
+            }
 
             y += 20;
 
@@ -301,11 +306,11 @@ export const pdfService = {
             pdf.line(margin, finalY - 5, pageWidth - margin, finalY - 5);
 
             const timestamp = new Date().toLocaleString("fr-FR");
-            pdf.text(`Document généré le ${timestamp}.`, pageWidth / 2, finalY - 2, {
+            pdf.text(translate('services.pdfservice.document_genere_le', { timestamp }), pageWidth / 2, finalY - 2, {
                 align: "center",
             });
             pdf.text(
-                `Ce document fait office de preuve de dépôt. ${APP_NAME} vous remercie.`,
+                translate('services.pdfservice.ce_document_fait_office_de', { APP_NAME }),
                 pageWidth / 2,
                 finalY + 1,
                 { align: "center" },

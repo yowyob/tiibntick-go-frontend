@@ -1,3 +1,4 @@
+import { translate } from '@/lib/i18n/global'
 export async function getRoute(lat1: number, lon1: number, lat2: number, lon2: number, profile: string = 'driving') {
   // OSRM common profiles: driving, car, bike, foot
   // demo server uses: driving, cycling, walking
@@ -40,10 +41,10 @@ export async function getRoute(lat1: number, lon1: number, lat2: number, lon2: n
   // All retries failed
   console.error('getRoute failed after all retries:', lastError);
   if (lastError?.name === 'TimeoutError') {
-    throw new Error('Le service de calcul d\'itinéraire a mis trop de temps à répondre. Veuillez réessayer.');
+    throw new Error(translate('services.routing.le_service_de_calcul_d'));
   }
   if (lastError?.message === 'Failed to fetch' || lastError?.name === 'TypeError') {
-    throw new Error('Impossible de contacter le service de calcul d\'itinéraire. Vérifiez votre connexion internet et réessayez.');
+    throw new Error(translate('services.routing.impossible_de_contacter_le_service'));
   }
   throw lastError;
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, ReactNode } from "react";
+import { useT } from '@/context/I18nContext'
+import { createContext, useContext, ReactNode } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 type NotificationOptions = {
@@ -16,11 +17,12 @@ type NotificationContextValue = {
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
+  const t = useT()
   const { toast } = useToast();
 
   const showNotification = (opts: NotificationOptions) => {
     toast({
-      title: opts.title || (opts.type === "error" ? "Erreur" : "Notification"),
+      title: opts.title || (opts.type === "error" ? t('expedition.user.quoterequeststep.erreur') : "Notification"),
       description: opts.message,
       variant: opts.type === "error" ? "destructive" : "default",
     });

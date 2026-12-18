@@ -1,24 +1,30 @@
 import type { Metadata } from 'next'
-import { Analytics } from '@vercel/analytics/next'
-import { Geist } from 'next/font/google'
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 
-const geist = Geist({
-  subsets: ['latin'],
-  variable: '--font-geist',
-  display: 'swap',
-})
+// Polices de la console TiiBnTick (reprises d'Entry), auto-hébergées au build : aucun appel à Google à l'exécution.
+const sans = Instrument_Sans({ subsets: ['latin'], variable: '--font-sans-ui', display: 'swap' })
+const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif-ui', display: 'swap' })
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono-ui', display: 'swap' })
+import { MotionProvider } from '@/components/motion/primitives'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AuthProvider } from '@/context/AuthContext'
 import { NotificationProvider } from '@/context/NotificationContext'
 import { cookies } from 'next/headers'
-import ThemeCookieSync from '@/components/theme-cookie-sync'
 import { Toaster } from '@/components/ui/toaster'
+import { SlowLoader } from '@/components/ui/slow-loader'
 import LocationTracker from '@/components/LocationTracker'
+import { I18nProvider } from '@/context/I18nContext'
+import { ProfilePhotoProvider } from '@/context/ProfilePhotoContext'
+import LanguagePrompt from '@/components/LanguagePrompt'
+import { getRequestLanguage, getServerTranslator, hasChosenLanguage } from '@/lib/i18n/server'
+import { loadEmbedded } from '@/lib/i18n/embedded'
 
-export const metadata: Metadata = {
-  title: 'TiiBnTick',
-  description: 'Plateforme intelligente de gestion et livraison',
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getServerTranslator()
+  return {
+  title: 'TiiBnTick Go',
+  description: t('app.metadata_description'),
   icons: {
     icon: [
       {
@@ -28,6 +34,7 @@ export const metadata: Metadata = {
     ],
     apple: '/icon.svg',
   },
+  }
 }
 
 export default async function RootLayout({
@@ -51,21 +58,31 @@ export default async function RootLayout({
     themeCookie = 'light';
   }
 
+  // Language of this request (saved choice → browser → French): the first paint is already in it.
+  const language = await getRequestLanguage()
+  const languageChosen = await hasChosenLanguage()
+  const bundle = await loadEmbedded(language)
+
   return (
-    <html lang="fr" suppressHydrationWarning className={`${geist.variable} ${themeCookie === 'dark' ? 'dark' : 'light'}`} style={{ colorScheme: themeCookie as any }}>
-      <body className={`font-sans antialiased`} style={{ fontFamily: "var(--font-geist), sans-serif" }}>
+    <html lang={language} suppressHydrationWarning className={`${sans.variable} ${serif.variable} ${mono.variable} ${themeCookie === 'dark' ? 'dark' : 'light'}`} style={{ colorScheme: themeCookie as any }}>
+      <body className="font-sans antialiased">
         <ThemeProvider attribute="class">
+          <MotionProvider>
           <AuthProvider>
-            <NotificationProvider>
-              <LocationTracker />
-              {children}
-              {/* Client component that keeps the cookie in sync when theme changes */}
-              <ThemeCookieSync />
-              <Toaster />
-            </NotificationProvider>
+            <I18nProvider initialLanguage={language} initialBundle={bundle}>
+              <ProfilePhotoProvider>
+                <NotificationProvider>
+                  <LocationTracker />
+                  <LanguagePrompt firstVisit={!languageChosen} />
+                  {children}
+                  <Toaster />
+                  <SlowLoader />
+                </NotificationProvider>
+              </ProfilePhotoProvider>
+            </I18nProvider>
           </AuthProvider>
+          </MotionProvider>
         </ThemeProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

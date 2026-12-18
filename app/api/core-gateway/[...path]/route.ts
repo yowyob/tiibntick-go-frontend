@@ -15,7 +15,7 @@ type RouteCtx = { params: Promise<{ path: string[] }> }
 async function handle(req: NextRequest, ctx: RouteCtx) {
   const { path } = await ctx.params
   if (!path?.length) {
-    return Response.json({ message: 'Chemin Core manquant' }, { status: 400 })
+    return Response.json({ message: 'Missing Core path' }, { status: 400 })
   }
   return proxyToCore(req, `/${path.join('/')}`)
 }

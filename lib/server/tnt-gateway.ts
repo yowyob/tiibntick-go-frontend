@@ -1,3 +1,4 @@
+import { logCoreFailure } from '@/lib/server/upstreamDiagnostics'
 /**
  * Server-only client for TiiBnTick Core platform gateway (AUTH scope)
  * and JWT-authenticated Core APIs (actors, etc.).
@@ -16,10 +17,6 @@ export class GatewayConfigError extends Error {
 
 export function getCoreUrl() {
   return CORE_URL
-}
-
-export function getSignupOrganizationCode() {
-  return (process.env.TNT_SIGNUP_ORGANIZATION_CODE || '').trim()
 }
 
 /** Optional default service zones for new freelancers (comma-separated UUIDs). */
@@ -49,7 +46,7 @@ export type GatewayResult<T = unknown> = {
   raw: unknown
 }
 
-function parseGatewayBody(text: string, status: number, statusText: string): GatewayResult {
+export function parseGatewayBody(text: string, status: number, statusText: string): GatewayResult {
   let raw: any = null
   try {
     raw = text ? JSON.parse(text) : null
@@ -59,11 +56,15 @@ function parseGatewayBody(text: string, status: number, statusText: string): Gat
 
   const success = raw?.success !== false && status >= 200 && status < 300
   const data = raw?.data !== undefined ? raw.data : raw
+  // Le Core renvoie `error` sous forme d'objet {code, message, …} (ApiResponse) ou de chaîne (autres routes).
+  const errObj = raw?.error && typeof raw.error === 'object' ? raw.error : null
   const message =
-    raw?.message ||
-    raw?.error ||
+    (typeof raw?.message === 'string' ? raw.message : undefined) ||
+    (typeof errObj?.message === 'string' ? errObj.message : undefined) ||
+    (typeof raw?.error === 'string' ? raw.error : undefined) ||
     (typeof raw?.errorCode === 'string' ? raw.errorCode : undefined) ||
-    (!(status >= 200 && status < 300) ? `Erreur Core (${status})` : undefined)
+    (typeof errObj?.code === 'string' ? errObj.code : undefined) ||
+    (!(status >= 200 && status < 300) ? `Core error (${status})` : undefined)
 
   return {
     ok: status >= 200 && status < 300 && success !== false,
@@ -71,7 +72,7 @@ function parseGatewayBody(text: string, status: number, statusText: string): Gat
     success,
     data,
     message,
-    errorCode: raw?.errorCode,
+    errorCode: raw?.errorCode ?? (typeof errObj?.code === 'string' ? errObj.code : undefined),
     raw,
   }
 }
@@ -105,6 +106,7 @@ export async function gatewayAuthPost<T = unknown>(
   })
 
   const text = await res.text()
+  logCoreFailure('core-auth', 'POST', `/api/v1/auth${path.startsWith('/') ? path : `/${path}`}`, res.status, text, null)
   return parseGatewayBody(text, res.status, res.statusText) as GatewayResult<T>
 }
 
@@ -130,10 +132,10 @@ export async function coreBearerRequest<T = unknown>(
   extraHeaders?: Record<string, string>
 ): Promise<GatewayResult<T>> {
   if (!CORE_URL) {
-    throw new GatewayConfigError('TNT_CORE_URL / NEXT_PUBLIC_API_URL manquant.')
+    throw new GatewayConfigError('TNT_CORE_URL / NEXT_PUBLIC_API_URL is missing.')
   }
   if (!accessToken) {
-    throw new GatewayConfigError('accessToken manquant pour l’appel métier Core.')
+    throw new GatewayConfigError('accessToken missing for the Core business call.')
   }
 
   const url = `${CORE_URL}${path.startsWith('/') ? path : `/${path}`}`
@@ -160,5 +162,6 @@ export async function coreBearerRequest<T = unknown>(
   })
 
   const text = await res.text()
+  logCoreFailure('core-bearer', upper, path, res.status, text, headers.Authorization)
   return parseGatewayBody(text, res.status, res.statusText) as GatewayResult<T>
 }

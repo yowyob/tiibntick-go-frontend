@@ -1,5 +1,5 @@
+import { translate } from '@/lib/i18n/global'
 import apiClient from '@/lib/axios'
-import localApi from '@/lib/local-api'
 import {
   toCoreAnnouncementPayload,
   toUiPlatform,
@@ -7,7 +7,6 @@ import {
 } from '@/lib/gofp-mapper'
 
 const API_URL = '/api/announcements'
-const DELIVERIES_URL = '/api/v1/deliveries'
 
 export type AnnouncementPlatform = 'GO' | 'FREELANCER'
 export type PricingMode = 'FIXED' | 'QUOTE'
@@ -80,6 +79,32 @@ export interface AnnouncementResponseDTO {
   deliveryId?: string
   trackingCode?: string
   confirmationCode?: string | null
+  /** Relais choisi par l'expéditeur comme destination (id du profil relais ou du hub). */
+  destinationRelayPointId?: string
+  /** Type de véhicule exigé par l'expéditeur (ex. MOTORBIKE, CAR…). */
+  requiredVehicleType?: string
+  /** Prix de la logistique (grille TiiBnTick) quand le mode est « prix fixe ». */
+  logisticsPrice?: number | null
+}
+
+/**
+ * Le Core répond `AddressDTO = { id, type, address: { street, landmark, quarter, city, region, country, coordinates } }`.
+ * L'interface lit une adresse à plat ; on accepte aussi une adresse déjà à plat (anciennes réponses, tests).
+ */
+export function flattenAddress(raw: any): AnnouncementResponseDTO['pickupAddress'] {
+  if (!raw) return raw
+  const a = raw.address && typeof raw.address === 'object' ? raw.address : raw
+  const c = a.coordinates ?? {}
+  return {
+    street: a.street ?? a.landmark ?? '',
+    city: a.city ?? '',
+    district: a.district ?? a.quarter ?? a.region ?? '',
+    country: a.country ?? '',
+    description: raw.description ?? a.landmark ?? '',
+    type: raw.type ?? a.type ?? '',
+    latitude: a.latitude ?? c.latitude ?? undefined,
+    longitude: a.longitude ?? c.longitude ?? undefined,
+  }
 }
 
 export function normalizeAnnouncement(raw: any): AnnouncementResponseDTO {
@@ -89,6 +114,8 @@ export function normalizeAnnouncement(raw: any): AnnouncementResponseDTO {
   const platform = toUiPlatform(raw.pricingMode, raw.platform)
   return {
     ...raw,
+    pickupAddress: flattenAddress(raw.pickupAddress),
+    deliveryAddress: flattenAddress(raw.deliveryAddress),
     id: raw.id != null ? String(raw.id) : raw.id,
     clientId: raw.clientId != null ? String(raw.clientId) : raw.clientId,
     platform,
@@ -97,6 +124,9 @@ export function normalizeAnnouncement(raw: any): AnnouncementResponseDTO {
     deliveryId: raw.deliveryId != null ? String(raw.deliveryId) : undefined,
     trackingCode: raw.trackingCode ?? undefined,
     confirmationCode: raw.confirmationCode ?? null,
+    destinationRelayPointId: raw.destinationRelayPointId != null ? String(raw.destinationRelayPointId) : undefined,
+    requiredVehicleType: raw.requiredVehicleType ?? undefined,
+    logisticsPrice: raw.logisticsPrice ?? null,
     assignedDeliveryPersonId: assignedId != null ? String(assignedId) : undefined,
     assignedDeliveryPersonFirstName:
       raw.assignedFreelancerFirstName ?? raw.assignedDeliveryPersonFirstName,
@@ -152,6 +182,10 @@ export interface AnnouncementCreationPayload {
   duration?: number
   transportMethod?: string
   paymentMethod?: string
+  /** Type de véhicule exigé (moto, tricycle, taxi, camion, bus ou nom du Core) ; absent = peu importe. */
+  requiredVehicleType?: string
+  /** Relais choisi par l'expéditeur : le livreur y dépose le colis (id de profil ou id Core). */
+  destinationRelayPointId?: string
 }
 
 export const createAnnouncement = async (
@@ -160,6 +194,26 @@ export const createAnnouncement = async (
   const body = toCoreAnnouncementPayload(payload as unknown as Record<string, unknown>)
   const response = await apiClient.post(API_URL, body)
   return normalizeAnnouncement(response.data)
+}
+
+/** Prix de la grille TiiBnTick pour une annonce « prix fixe » (GET /api/announcements/{id}/platform-price). */
+export interface PlatformPrice {
+  announcementId?: string
+  vehicleType?: string
+  vehicleCategory?: string
+  totalPrice?: number
+  currency?: string
+  breakdown?: string
+}
+
+export const getPlatformPrice = async (id: string): Promise<PlatformPrice | null> => {
+  try {
+    const response = await apiClient.get(`${API_URL}/${id}/platform-price`)
+    return response.data && typeof response.data === 'object' ? (response.data as PlatformPrice) : null
+  } catch {
+    // Pas encore de prix (aucun véhicule exigé, grille absente…) : l'écran n'affiche simplement pas de prix.
+    return null
+  }
 }
 
 /** Core : no-op documenté — create publie déjà. */
@@ -174,27 +228,6 @@ export const updateAnnouncement = async (
   const body = toCoreAnnouncementPayload(payload as unknown as Record<string, unknown>)
   const response = await apiClient.put(`${API_URL}/${id}`, body)
   return normalizeAnnouncement(response.data)
-}
-
-export const updateDeliveryStatus = async (
-  announcementId: string,
-  deliveryStatus: 'PENDING' | 'PICKED_UP' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED',
-  opts?: { confirmationCode?: string; relayPointId?: string; clientId?: string },
-): Promise<AnnouncementResponseDTO> => {
-  const announcement = await getAnnouncementById(announcementId)
-  let deliveryId = announcement.deliveryId
-  if (!deliveryId) {
-    const deliveryRes = await apiClient.get(`${DELIVERIES_URL}/announcement/${announcementId}`)
-    deliveryId = deliveryRes.data?.id != null ? String(deliveryRes.data.id) : undefined
-  }
-  if (!deliveryId) throw new Error('Aucune livraison Core liée à cette annonce')
-  await apiClient.patch(`${DELIVERIES_URL}/${deliveryId}/status`, {
-    status: deliveryStatus,
-    confirmationCode: opts?.confirmationCode,
-    relayPointId: opts?.relayPointId,
-    clientId: opts?.clientId,
-  })
-  return getAnnouncementById(announcementId)
 }
 
 export interface SubscriptionResponseDTO {
@@ -212,6 +245,11 @@ export interface SubscriptionResponseDTO {
   message?: string
   finalAmount: number | null
   createdAt: string
+  /** Fiche du livreur (Core) : véhicule, livraisons effectuées, badge de confiance. */
+  vehicleType?: string
+  vehiclePlate?: string
+  vehiclePhotoUrls?: string[]
+  badge?: string
 }
 
 function normalizeSubscription(s: any): SubscriptionResponseDTO {
@@ -224,7 +262,11 @@ function normalizeSubscription(s: any): SubscriptionResponseDTO {
     email: s.email ?? '',
     phone: s.phone ?? '',
     rating: s.rating ?? null,
-    totalDeliveries: s.totalDeliveries,
+    totalDeliveries: s.totalDeliveries ?? s.deliveredCount ?? undefined,
+    vehicleType: s.vehicleType ?? undefined,
+    vehiclePlate: s.vehiclePlate ?? undefined,
+    vehiclePhotoUrls: Array.isArray(s.vehiclePhotoUrls) ? s.vehiclePhotoUrls.map(String) : undefined,
+    badge: s.badge ?? undefined,
     status: s.status ?? '',
     proposedAmount:
       s.proposedAmount != null
@@ -295,36 +337,8 @@ export const subscribeToAnnouncement = async (
   })
   return {
     success: true,
-    message: 'Offre envoyée',
+    message: translate('freelancer.offre_envoyee'),
     proposedAmount: payload.proposedAmount ?? null,
   }
 }
 
-export interface ChatMessageDTO {
-  id: string
-  announcementId: string
-  senderId: string
-  content: string
-  createdAt: string
-  sender: { id: string; firstName: string; lastName: string; userType: string }
-}
-
-/** Chat : ADR-021 — BFF Prisma jusqu'à adapter INegotiationChatPort. */
-export const getChatMessages = async (announcementId: string): Promise<ChatMessageDTO[]> => {
-  const response = await localApi.get(`${API_URL}/${announcementId}/chat`)
-  return Array.isArray(response.data) ? response.data : []
-}
-
-export const sendChatMessage = async (
-  announcementId: string,
-  senderId: string,
-  content: string,
-  deliveryPersonId?: string,
-): Promise<ChatMessageDTO> => {
-  const response = await localApi.post(`${API_URL}/${announcementId}/chat`, {
-    senderId,
-    content,
-    deliveryPersonId,
-  })
-  return response.data
-}

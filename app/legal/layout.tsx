@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { LegalShell } from '@/components/legal-shell'
+import { getServerTranslator } from '@/lib/i18n/server'
 
-export const metadata: Metadata = {
-  title: 'Légal - TiiBnTick',
-  description: 'Mentions légales, Conditions d\'Utilisation, Politique de confidentialité et Politique de Cookies TiiBnTick',
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getServerTranslator()
+  return { title: t('legal.layout.meta_title'), description: t('legal.layout.meta_description') }
 }
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {

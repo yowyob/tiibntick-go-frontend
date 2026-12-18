@@ -44,24 +44,6 @@ function normalizeFreelancer(data: any) {
   }
 }
 
-/**
- * Création profil livreur : gofp n'expose pas POST /api/freelancers (CRUD).
- * L'inscription passe par /api/auth/register → Core /api/v1/freelancers.
- * Conservé pour compat ; préfère le flux auth.
- */
-export const createDeliveryPerson = async (data: DeliveryPersonCreateDTO | any) => {
-  const payload: DeliveryPersonCreateDTO = {
-    firstName: data.firstName || data.prenom || '',
-    lastName: data.lastName || data.nom || '',
-    email: data.email,
-    password: data.password || data.motDePasse,
-    phone: data.phone || data.telephone || '',
-    nationalId: data.nationalId || data.numeroCNI,
-  }
-  const response = await apiClient.post('/api/v1/freelancers', payload)
-  return normalizeFreelancer(response.data)
-}
-
 export const getDeliveryPerson = async (id: string) => {
   const response = await apiClient.get(`${API_URL}/${id}`)
   return normalizeFreelancer(response.data)

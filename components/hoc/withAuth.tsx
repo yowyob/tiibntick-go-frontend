@@ -4,6 +4,8 @@ import React, { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { Loader2 } from 'lucide-react'
+import { homePathFor } from '@/lib/auth-mapper'
+import { MissingProfileGate } from '@/components/auth/MissingProfileGate'
 
 export const withAuth = (Component: React.ComponentType, allowedRoles?: string[]) => {
   return function ProtectedRoute(props: any) {
@@ -14,18 +16,12 @@ export const withAuth = (Component: React.ComponentType, allowedRoles?: string[]
       if (loading) return
 
       if (!user) {
-        router.replace('/connexion')
+        router.replace('/login')
         return
       }
 
       if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.userType)) {
-        const fallback =
-          user.userType === 'ADMIN'
-            ? '/admin'
-            : user.userType === 'LIVREUR'
-              ? '/freelancer'
-              : '/user'
-        router.replace(fallback)
+        router.replace(homePathFor(user.userType))
       }
     }, [user, loading, router])
 
@@ -42,6 +38,12 @@ export const withAuth = (Component: React.ComponentType, allowedRoles?: string[]
     if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.userType)) {
       return null
     }
+
+    // Compte sans profil métier : on propose d'en créer un plutôt que d'appeler le Core avec des ids vides.
+    const missingProfile =
+      (user.userType === 'LIVREUR' && !user.deliveryPersonId) ||
+      (user.userType === 'CLIENT' && !user.clientId)
+    if (missingProfile) return <MissingProfileGate />
 
     return <Component {...props} />
   }

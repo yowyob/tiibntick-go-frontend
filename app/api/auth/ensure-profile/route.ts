@@ -1,63 +1,42 @@
+import { getServerTranslator } from '@/lib/i18n/server'
 import { NextRequest, NextResponse } from 'next/server'
-import {
-  coreBearerPost,
-  GatewayConfigError,
-  getDefaultServiceZoneIds,
-} from '@/lib/server/tnt-gateway'
+import { GatewayConfigError } from '@/lib/server/tnt-gateway'
+import { createMyProfile, fetchMyProfile } from '@/lib/server/profile'
+import { creationLanguage } from '@/lib/i18n/request'
 
 /**
- * Étape 6 seule : crée le profil métier Core à partir du JWT courant.
- * Utilisé quand le sign-up a créé le compte mais la sélection de contexte login
- * a été faite côté client séparément.
+ * Crée (ou retrouve) le profil métier Core à partir du JWT courant.
+ * - 409 « déjà existant » → on renvoie le profil existant (via /me).
+ * - Toute autre erreur (400 validation incluse) est remontée : on ne la masque plus.
+ * `GET`-like : { role, accessToken, createIfMissing:false } ne fait que lire.
  */
 export async function POST(request: NextRequest) {
+  const t = await getServerTranslator()
   try {
     const body = await request.json()
     const role = body?.role === 'freelancer' ? 'freelancer' : 'client'
     const authHeader = request.headers.get('authorization') || ''
     const token = String(body?.accessToken || authHeader.replace(/^Bearer\s+/i, '')).trim()
-    const tenantId = body?.tenantId ? String(body.tenantId) : undefined
+    const createIfMissing = body?.createIfMissing !== false
 
     if (!token) {
       return NextResponse.json({ message: 'accessToken requis.' }, { status: 401 })
     }
 
-    const headers: Record<string, string> = {}
-    if (tenantId) headers['X-Tenant-Id'] = tenantId
+    const profile = createIfMissing
+      ? await createMyProfile(role, token, creationLanguage(request, body?.preferredLanguage))
+      : await fetchMyProfile(token, role)
 
-    if (role === 'client') {
-      const res = await coreBearerPost<any>('/api/v1/clients', {}, token, headers)
-      if (!res.ok && res.status !== 409 && res.status !== 400) {
-        return NextResponse.json(
-          { message: res.message || 'Échec création profil client.' },
-          { status: res.status || 502 }
-        )
-      }
-      const p = res.data || {}
-      return NextResponse.json({
-        clientId: p.id ? String(p.id) : p.actorId ? String(p.actorId) : undefined,
-        actorId: p.actorId ? String(p.actorId) : undefined,
-        tenantId: p.tenantId ? String(p.tenantId) : tenantId,
-      })
+    if (!profile) {
+      return NextResponse.json({ message: t('api.auth.ensure_profile.route.aucun_profil_trouve') }, { status: 404 })
     }
 
-    const res = await coreBearerPost<any>(
-      '/api/v1/freelancers',
-      { serviceZoneIds: getDefaultServiceZoneIds(), availabilitySlots: [] },
-      token,
-      headers
-    )
-    if (!res.ok && res.status !== 409 && res.status !== 400) {
-      return NextResponse.json(
-        { message: res.message || 'Échec création profil livreur.' },
-        { status: res.status || 502 }
-      )
-    }
-    const p = res.data || {}
     return NextResponse.json({
-      deliveryPersonId: p.actorId ? String(p.actorId) : p.id ? String(p.id) : undefined,
-      actorId: p.actorId ? String(p.actorId) : undefined,
-      tenantId: p.tenantId ? String(p.tenantId) : tenantId,
+      role: profile.role,
+      clientId: profile.clientId,
+      deliveryPersonId: profile.deliveryPersonId,
+      actorId: profile.actorId,
+      tenantId: profile.tenantId,
     })
   } catch (err: any) {
     if (err instanceof GatewayConfigError) {
@@ -65,8 +44,8 @@ export async function POST(request: NextRequest) {
     }
     console.error('[auth/ensure-profile]', err)
     return NextResponse.json(
-      { message: err?.message || 'Erreur création profil métier.' },
-      { status: 500 }
+      { message: err?.message || t('api.auth.ensure_profile.route.erreur_creation_profil_metier') },
+      { status: 502 }
     )
   }
 }

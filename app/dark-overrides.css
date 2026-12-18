@@ -1,0 +1,57 @@
+/*
+ * Correctifs MODE SOMBRE pour les couleurs Tailwind « claires » codées en dur dans les pages
+ * (ex. text-orange-700 sur fond bg-orange-50, text-gray-900, bg-white, text-black).
+ * Sans cela ces classes restent identiques en sombre et deviennent illisibles.
+ *
+ * Principe : sous .dark, les teintes basses (50-300) servent de fonds/bordures -> versions sombres teintées ;
+ * les teintes hautes (600-900) servent de texte -> versions claires. Les teintes 400/500 (accents, boutons pleins)
+ * ne sont PAS modifiées. Une classe explicite `dark:text-*` / `dark:bg-*` / `dark:border-*` sur le même élément
+ * garde la priorité (exclusion via :not([class*="dark:..."])).
+ * Fichier généré par un script ; le modifier à la main reste possible.
+ */
+
+.dark .bg-orange-50:not([class*="dark:bg-"]){background-color:oklch(0.27 0.05 48)}
+.dark .hover\:bg-orange-50:hover:not([class*="dark:bg-"]){background-color:oklch(0.27 0.05 48)}
+.dark .bg-orange-100:not([class*="dark:bg-"]){background-color:oklch(0.31 0.06 48)}
+.dark .hover\:bg-orange-100:hover:not([class*="dark:bg-"]){background-color:oklch(0.31 0.06 48)}
+.dark .bg-orange-200:not([class*="dark:bg-"]){background-color:oklch(0.37 0.07 48)}
+.dark .hover\:bg-orange-200:hover:not([class*="dark:bg-"]){background-color:oklch(0.37 0.07 48)}
+.dark .bg-orange-300:not([class*="dark:bg-"]){background-color:oklch(0.45 0.09 48)}
+.dark .hover\:bg-orange-300:hover:not([class*="dark:bg-"]){background-color:oklch(0.45 0.09 48)}
+.dark .from-orange-50:not([class*="dark:from-"]){--tw-gradient-from:oklch(0.27 0.05 48)}
+.dark .to-orange-50:not([class*="dark:to-"]){--tw-gradient-to:oklch(0.27 0.05 48)}
+.dark .via-orange-50:not([class*="dark:via-"]){--tw-gradient-via:oklch(0.27 0.05 48)}
+.dark .from-orange-100:not([class*="dark:from-"]){--tw-gradient-from:oklch(0.31 0.06 48)}
+.dark .to-orange-100:not([class*="dark:to-"]){--tw-gradient-to:oklch(0.31 0.06 48)}
+.dark .via-orange-100:not([class*="dark:via-"]){--tw-gradient-via:oklch(0.31 0.06 48)}
+.dark .from-orange-200:not([class*="dark:from-"]){--tw-gradient-from:oklch(0.37 0.07 48)}
+.dark .to-orange-200:not([class*="dark:to-"]){--tw-gradient-to:oklch(0.37 0.07 48)}
+.dark .via-orange-200:not([class*="dark:via-"]){--tw-gradient-via:oklch(0.37 0.07 48)}
+.dark .border-orange-100:not([class*="dark:border-"]){border-color:oklch(0.38 0.06 48)}
+.dark .hover\:border-orange-100:hover:not([class*="dark:border-"]){border-color:oklch(0.38 0.06 48)}
+.dark .border-orange-200:not([class*="dark:border-"]){border-color:oklch(0.40 0.07 48)}
+.dark .hover\:border-orange-200:hover:not([class*="dark:border-"]){border-color:oklch(0.40 0.07 48)}
+.dark .border-orange-300:not([class*="dark:border-"]){border-color:oklch(0.46 0.08 48)}
+.dark .hover\:border-orange-300:hover:not([class*="dark:border-"]){border-color:oklch(0.46 0.08 48)}
+.dark .text-orange-600:not([class*="dark:text-"]){color:oklch(0.77 0.14 48)}
+.dark .hover\:text-orange-600:hover:not([class*="dark:text-"]){color:oklch(0.77 0.14 48)}
+.dark .text-orange-700:not([class*="dark:text-"]){color:oklch(0.81 0.12 48)}
+.dark .hover\:text-orange-700:hover:not([class*="dark:text-"]){color:oklch(0.81 0.12 48)}
+.dark .text-orange-800:not([class*="dark:text-"]){color:oklch(0.86 0.09 48)}
+.dark .hover\:text-orange-800:hover:not([class*="dark:text-"]){color:oklch(0.86 0.09 48)}
+.dark .text-orange-900:not([class*="dark:text-"]){color:oklch(0.91 0.06 48)}
+.dark .hover\:text-orange-900:hover:not([class*="dark:text-"]){color:oklch(0.91 0.06 48)}
+.dark .text-black:not([class*="dark:text-"]){color:var(--foreground)}
+.dark .hover\:text-black:hover:not([class*="dark:text-"]){color:var(--foreground)}
+.dark .bg-white:not([class*="dark:bg-"]){background-color:var(--card)}
+.dark .hover\:bg-white:hover:not([class*="dark:bg-"]){background-color:var(--card)}
+.dark .bg-white\/90:not([class*="dark:bg-"]){background-color:color-mix(in oklab, var(--card) 90%, transparent)}
+.dark .hover\:bg-white\/90:hover:not([class*="dark:bg-"]){background-color:color-mix(in oklab, var(--card) 90%, transparent)}
+.dark .bg-white\/80:not([class*="dark:bg-"]){background-color:color-mix(in oklab, var(--card) 80%, transparent)}
+.dark .hover\:bg-white\/80:hover:not([class*="dark:bg-"]){background-color:color-mix(in oklab, var(--card) 80%, transparent)}
+.dark .border-white:not([class*="dark:border-"]){border-color:var(--border)}
+.dark .hover\:border-white:hover:not([class*="dark:border-"]){border-color:var(--border)}
+/* Dégradés « vers le blanc / gris clair » : sans cela le texte clair repose sur du blanc en sombre. */
+.dark .to-white:not([class*="dark:to-"]){--tw-gradient-to:var(--card)}
+.dark .from-white:not([class*="dark:from-"]){--tw-gradient-from:var(--card)}
+.dark .via-white:not([class*="dark:via-"]){--tw-gradient-via:var(--card)}

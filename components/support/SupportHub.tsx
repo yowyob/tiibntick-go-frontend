@@ -1,5 +1,7 @@
 'use client'
 
+import { CopyCode } from '@/components/ui/copy-code'
+import { useT } from '@/context/I18nContext'
 import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -19,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { visibleComments } from '@/lib/mediation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select,
@@ -56,6 +59,7 @@ import {
   withdrawDispute,
 } from '@/services/disputeService'
 import { getEvidenceSignedUrl, uploadEvidenceFile } from '@/services/mediaEvidenceService'
+import { PageHeader } from '@/components/ui/layout'
 
 export type SupportRole = 'LIVREUR' | 'CLIENT'
 
@@ -104,6 +108,7 @@ function apiErrorMessage(err: unknown, fallback: string) {
 }
 
 export function SupportHub({ role, actorId, tenantId, prefill, className }: SupportHubProps) {
+  const tr = useT()
   const { toast } = useToast()
   const canCreateIncident = role === 'LIVREUR'
   const canCreateDispute = true
@@ -172,8 +177,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       setDisputes(Array.from(merged.values()))
     } catch (err) {
       toast({
-        title: 'Erreur',
-        description: apiErrorMessage(err, 'Impossible de charger le support'),
+        title: tr('expedition.user.quoterequeststep.erreur'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_de_charger_le_support')),
         variant: 'destructive',
       })
     } finally {
@@ -199,8 +204,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       setChain(bc)
     } catch (err) {
       toast({
-        title: 'Incident introuvable',
-        description: apiErrorMessage(err, 'Accès refusé ou dossier inexistant'),
+        title: tr('support.supporthub.incident_introuvable'),
+        description: apiErrorMessage(err, tr('support.supporthub.acces_refuse_ou_dossier_inexistant')),
         variant: 'destructive',
       })
       setView({ kind: 'list' })
@@ -217,8 +222,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       setDisputeDetail(detail)
     } catch (err) {
       toast({
-        title: 'Litige introuvable',
-        description: apiErrorMessage(err, 'Accès refusé ou dossier inexistant'),
+        title: tr('mediator.mediatorworkspace.litige_introuvable'),
+        description: apiErrorMessage(err, tr('support.supporthub.acces_refuse_ou_dossier_inexistant')),
         variant: 'destructive',
       })
       setView({ kind: 'list' })
@@ -229,7 +234,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
 
   const handleReportIncident = async () => {
     if (!incMissionId.trim() || !incDesc.trim()) {
-      toast({ title: 'Champs requis', description: 'Mission et description sont obligatoires', variant: 'destructive' })
+      toast({ title: tr('support.supporthub.champs_requis'), description: tr('support.supporthub.mission_et_description_sont_obligatoires'), variant: 'destructive' })
       return
     }
     setSubmitting(true)
@@ -246,13 +251,13 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         reportedByActorId: actorId,
         reportedByRole: 'FREELANCER_DRIVER',
       })
-      toast({ title: 'Incident déclaré', description: `Réf. ${created.referenceCode}` })
+      toast({ title: tr('support.supporthub.incident_declare'), description: tr('support.supporthub.ref', { referenceCode: created.referenceCode }) })
       setIncDesc('')
       await openIncident(created.id)
     } catch (err) {
       toast({
-        title: 'Échec de la déclaration',
-        description: apiErrorMessage(err, 'Impossible de créer l’incident'),
+        title: tr('support.supporthub.echec_de_la_declaration'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_de_creer_l_incident')),
         variant: 'destructive',
       })
     } finally {
@@ -263,16 +268,16 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
   const handleOpenDispute = async () => {
     if (!dispDesc.trim()) {
       toast({
-        title: 'Champs requis',
-        description: 'La description est obligatoire',
+        title: tr('support.supporthub.champs_requis'),
+        description: tr('support.supporthub.la_description_est_obligatoire'),
         variant: 'destructive',
       })
       return
     }
     if (role === 'CLIENT' && !dispRespondentId.trim()) {
       toast({
-        title: 'Champs requis',
-        description: 'Identifiant du livreur (contrepartie) obligatoire',
+        title: tr('support.supporthub.champs_requis'),
+        description: tr('support.supporthub.identifiant_du_livreur_contrepartie_obligatoire'),
         variant: 'destructive',
       })
       return
@@ -283,8 +288,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       const respondentId = dispRespondentId.trim() || (!isClient ? tenantId : '')
       if (!respondentId) {
         toast({
-          title: 'Champs requis',
-          description: 'Identifiant de la contrepartie obligatoire',
+          title: tr('support.supporthub.champs_requis'),
+          description: tr('support.supporthub.identifiant_de_la_contrepartie_obligatoire'),
           variant: 'destructive',
         })
         setSubmitting(false)
@@ -304,13 +309,13 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         packageId: null,
         description: dispDesc.trim(),
       })
-      toast({ title: 'Litige ouvert', description: `Réf. ${created.reference}` })
+      toast({ title: tr('support.supporthub.litige_ouvert'), description: tr('support.supporthub.ref_2', { reference: created.reference }) })
       setDispDesc('')
       await openDisputeDetail(created.id)
     } catch (err) {
       toast({
-        title: 'Échec de l’ouverture',
-        description: apiErrorMessage(err, 'Impossible d’ouvrir le litige'),
+        title: tr('support.supporthub.echec_de_l_ouverture'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ouvrir_le_litige')),
         variant: 'destructive',
       })
     } finally {
@@ -332,13 +337,13 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         capturedByActorId: actorId,
         capturedByRole: 'FREELANCER_DRIVER',
       })
-      toast({ title: 'Preuve ajoutée' })
+      toast({ title: tr('support.supporthub.preuve_ajoutee') })
       setEvidenceFile(null)
       await openIncident(view.id)
     } catch (err) {
       toast({
-        title: 'Upload échoué',
-        description: apiErrorMessage(err, 'Impossible d’ajouter la preuve'),
+        title: tr('support.supporthub.upload_echoue'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ajouter_la_preuve')),
         variant: 'destructive',
       })
     } finally {
@@ -362,14 +367,14 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         fileKey: uploaded.fileId,
         description: evidenceDesc.trim() || undefined,
       })
-      toast({ title: 'Preuve ajoutée' })
+      toast({ title: tr('support.supporthub.preuve_ajoutee') })
       setEvidenceFile(null)
       setEvidenceDesc('')
       await openDisputeDetail(view.id)
     } catch (err) {
       toast({
-        title: 'Upload échoué',
-        description: apiErrorMessage(err, 'Impossible d’ajouter la preuve'),
+        title: tr('support.supporthub.upload_echoue'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ajouter_la_preuve')),
         variant: 'destructive',
       })
     } finally {
@@ -389,11 +394,11 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       })
       setDisputeDetail(updated)
       setComment('')
-      toast({ title: 'Commentaire publié' })
+      toast({ title: tr('support.supporthub.commentaire_publie') })
     } catch (err) {
       toast({
-        title: 'Échec',
-        description: apiErrorMessage(err, 'Impossible d’ajouter le commentaire'),
+        title: tr('support.supporthub.echec'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ajouter_le_commentaire')),
         variant: 'destructive',
       })
     } finally {
@@ -404,18 +409,18 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
   const handleWithdraw = async () => {
     if (view.kind !== 'dispute' || !disputeDetail) return
     if (disputeDetail.claimantId !== actorId) {
-      toast({ title: 'Non autorisé', description: 'Seul le demandeur peut retirer le litige', variant: 'destructive' })
+      toast({ title: tr('support.supporthub.non_autorise'), description: tr('support.supporthub.seul_le_demandeur_peut_retirer'), variant: 'destructive' })
       return
     }
     setSubmitting(true)
     try {
       await withdrawDispute(view.id, actorId)
-      toast({ title: 'Litige retiré' })
+      toast({ title: tr('support.supporthub.litige_retire') })
       setView({ kind: 'list' })
     } catch (err) {
       toast({
-        title: 'Échec',
-        description: apiErrorMessage(err, 'Impossible de retirer le litige'),
+        title: tr('support.supporthub.echec'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_de_retirer_le_litige')),
         variant: 'destructive',
       })
     } finally {
@@ -429,8 +434,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       window.open(url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       toast({
-        title: 'Lien indisponible',
-        description: apiErrorMessage(err, 'Impossible d’ouvrir la preuve'),
+        title: tr('mediator.mediatorworkspace.lien_indisponible'),
+        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ouvrir_la_preuve')),
         variant: 'destructive',
       })
     }
@@ -441,37 +446,29 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       {(!actorId || !tenantId) && (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="py-4 text-sm text-amber-900">
-            Session Core incomplète :{' '}
-            {!actorId && <strong>actorId</strong>}
+            {tr('support.supporthub.session_core_incomplete')}{' '}
+            {!actorId && <strong>{tr('support.supporthub.actorid')}</strong>}
             {!actorId && !tenantId && ' et '}
-            {!tenantId && <strong>tenantId</strong>}{' '}
-            manquant{!actorId && !tenantId ? 's' : ''}. Reconnectez-vous pour appeler TiiBnTick Core.
+            {!tenantId && <strong>{tr('support.supporthub.tenantid')}</strong>}{' '}
+            {tr('support.supporthub.manquant')}{!actorId && !tenantId ? 's' : ''}{tr('support.supporthub.reconnectez_vous_pour_appeler_tiibntick')}
           </CardContent>
         </Card>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-orange-500" />
-            Support
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {role === 'LIVREUR'
-              ? 'Déclarez un incident ou suivez vos litiges sur vos missions.'
-              : 'Consultez les incidents liés à vos envois et ouvrez un litige si besoin.'}
-          </p>
-        </div>
-        {view.kind === 'list' && (
-          <Button variant="outline" size="sm" onClick={() => void loadLists()} disabled={loadingList}>
-            <RefreshCw className={cn('w-4 h-4 mr-2', loadingList && 'animate-spin')} />
-            Actualiser
+      <PageHeader
+        title={tr('user.support')}
+        description={role === 'LIVREUR' ? tr('support.supporthub.declarez_un_incident_ou_suivez') : tr('support.supporthub.consultez_les_incidents_lies_a')}
+        actions={view.kind === 'list' ? (
+          <Button variant="outline" size="sm" onClick={() => void loadLists()} loading={loadingList}>
+            <RefreshCw />
+            {tr('admin.actualiser')}
           </Button>
-        )}
-      </div>
+        ) : undefined}
+        className="mb-2"
+      />
 
       {view.kind !== 'list' && (
         <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => setView({ kind: 'list' })}>
-          <ArrowLeft className="w-4 h-4" /> Retour à la liste
+          <ArrowLeft className="w-4 h-4" /> {tr('support.supporthub.retour_a_la_liste')}
         </Button>
       )}
 
@@ -483,10 +480,10 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="incidents" className="gap-2">
-              <AlertTriangle className="w-4 h-4" /> Incidents
+              <AlertTriangle className="w-4 h-4" /> {tr('mediator.mediatorworkspace.incidents')}
             </TabsTrigger>
             <TabsTrigger value="disputes" className="gap-2">
-              <Scale className="w-4 h-4" /> Litiges
+              <Scale className="w-4 h-4" /> {tr('mediator.mediatorworkspace.litiges')}
             </TabsTrigger>
           </TabsList>
 
@@ -495,25 +492,25 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               {canCreateIncident ? (
                 <Button
                   size="sm"
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+                  className="bg-primary text-white"
                   onClick={() => setView({ kind: 'create-incident' })}
                 >
-                  <Plus className="w-4 h-4 mr-1" /> Signaler un incident
+                  <Plus className="w-4 h-4 mr-1" /> {tr('freelancer.signaler_un_incident')}
                 </Button>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  La déclaration d’incident est réservée au livreur. Vous pouvez consulter les dossiers visibles pour vous.
+                  {tr('support.supporthub.la_declaration_d_incident_est')}
                 </p>
               )}
             </div>
             {loadingList ? (
               <div className="flex justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+                <Loader2 className="w-8 h-8 animate-spin text-accent-strong" />
               </div>
             ) : incidents.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                  Aucun incident pour le moment.
+                  {tr('support.supporthub.aucun_incident_pour_le_moment')}
                 </CardContent>
               </Card>
             ) : (
@@ -523,12 +520,12 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                     key={inc.id}
                     type="button"
                     onClick={() => void openIncident(inc.id)}
-                    className="text-left rounded-xl border border-border bg-card p-4 hover:border-orange-300 transition-colors"
+                    className="text-left rounded-xl border border-border bg-card p-4 hover:border-accent/40 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold text-sm">{incidentTypeLabel(inc.type)}</p>
-                        <p className="text-xs font-mono text-orange-600 mt-0.5">{inc.referenceCode}</p>
+                        <p className="text-xs font-mono text-accent-strong mt-0.5">{inc.referenceCode}</p>
                         <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{inc.description}</p>
                       </div>
                       <Badge className={cn('border shrink-0', statusBadgeClass(inc.status))}>{inc.status}</Badge>
@@ -544,21 +541,21 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               {canCreateDispute && (
                 <Button
                   size="sm"
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+                  className="bg-primary text-white"
                   onClick={() => setView({ kind: 'create-dispute' })}
                 >
-                  <Plus className="w-4 h-4 mr-1" /> Ouvrir un litige
+                  <Plus className="w-4 h-4 mr-1" /> {tr('freelancer.ouvrir_un_litige')}
                 </Button>
               )}
             </div>
             {loadingList ? (
               <div className="flex justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+                <Loader2 className="w-8 h-8 animate-spin text-accent-strong" />
               </div>
             ) : disputes.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                  Aucun litige pour le moment.
+                  {tr('support.supporthub.aucun_litige_pour_le_moment')}
                 </CardContent>
               </Card>
             ) : (
@@ -568,14 +565,14 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                     key={d.id}
                     type="button"
                     onClick={() => void openDisputeDetail(d.id)}
-                    className="text-left rounded-xl border border-border bg-card p-4 hover:border-orange-300 transition-colors"
+                    className="text-left rounded-xl border border-border bg-card p-4 hover:border-accent/40 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold text-sm">{disputeCauseLabel(d.cause)}</p>
-                        <p className="text-xs font-mono text-orange-600 mt-0.5">{d.reference}</p>
+                        <p className="text-xs font-mono text-accent-strong mt-0.5">{d.reference}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {d.category} · mission {d.missionId?.slice(0, 8) ?? '—'}
+                          {tr('support.supporthub.mission', { category: d.category })} {d.missionId?.slice(0, 8) ?? '—'}
                         </p>
                       </div>
                       <Badge className={cn('border shrink-0', statusBadgeClass(d.status))}>{d.status}</Badge>
@@ -591,34 +588,34 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       {view.kind === 'create-incident' && canCreateIncident && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Signaler un incident</CardTitle>
-            <CardDescription>La déclaration est rattachée à votre mission (annonce).</CardDescription>
+            <CardTitle className="text-base">{tr('freelancer.signaler_un_incident')}</CardTitle>
+            <CardDescription>{tr('support.supporthub.la_declaration_est_rattachee_a')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>ID livraison Core (missionId)</Label>
+              <Label>{tr('support.supporthub.id_livraison_core_missionid')}</Label>
               <Input
                 className="mt-1.5 font-mono text-sm"
                 value={incMissionId}
                 onChange={(e) => setIncMissionId(e.target.value)}
-                placeholder="deliveryId UUID (pas announcementId)"
+                placeholder={tr('support.supporthub.deliveryid_uuid_pas_announcementid')}
               />
               {prefill?.trackingCode && (
-                <p className="text-[10px] text-muted-foreground mt-1">Tracking : {prefill.trackingCode}</p>
+                <div className="mt-1"><CopyCode value={prefill.trackingCode} what={tr('ui.copy.what_tracking')} label={tr('support.supporthub.tracking_2')} size="sm" /></div>
               )}
             </div>
             <div>
-              <Label>Plateforme</Label>
+              <Label>{tr('app.plateforme')}</Label>
               <Select value={incPlatform} onValueChange={(v) => setIncPlatform(v as 'GO' | 'FREELANCER')}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="FREELANCER">Freelancer</SelectItem>
-                  <SelectItem value="GO">Go</SelectItem>
+                  <SelectItem value="FREELANCER">{tr('expedition.user.quoterequeststep.freelancer')}</SelectItem>
+                  <SelectItem value="GO">{tr('app.go')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <Label>Type</Label>
+              <Label>{tr('support.supporthub.type')}</Label>
               <Select value={incType} onValueChange={setIncType}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -629,16 +626,16 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               </Select>
             </div>
             <div>
-              <Label>Description</Label>
-              <Textarea className="mt-1.5" rows={4} value={incDesc} onChange={(e) => setIncDesc(e.target.value)} placeholder="Décrivez la situation…" />
+              <Label>{tr('freelancer.description')}</Label>
+              <Textarea className="mt-1.5" rows={4} value={incDesc} onChange={(e) => setIncDesc(e.target.value)} placeholder={tr('support.supporthub.decrivez_la_situation')} />
             </div>
             <Button
-              className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+              className="w-full bg-primary text-white"
               disabled={submitting}
               onClick={() => void handleReportIncident()}
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Envoyer la déclaration
+              {tr('support.supporthub.envoyer_la_declaration')}
             </Button>
           </CardContent>
         </Card>
@@ -647,29 +644,29 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       {view.kind === 'create-dispute' && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Ouvrir un litige</CardTitle>
+            <CardTitle className="text-base">{tr('freelancer.ouvrir_un_litige')}</CardTitle>
             <CardDescription>
               {role === 'CLIENT'
-                ? 'Vous portez plainte contre le livreur assigné à la mission.'
-                : 'Litige freelancer (paiement / conditions de mission) envers la plateforme.'}
+                ? tr('support.supporthub.vous_portez_plainte_contre_le')
+                : tr('support.supporthub.litige_freelancer_paiement_conditions_de')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>ID livraison Core (missionId, optionnel)</Label>
-              <Input className="mt-1.5 font-mono text-sm" value={dispMissionId} onChange={(e) => setDispMissionId(e.target.value)} placeholder="deliveryId UUID" />
+              <Label>{tr('support.supporthub.id_livraison_core_missionid_optionnel')}</Label>
+              <Input className="mt-1.5 font-mono text-sm" value={dispMissionId} onChange={(e) => setDispMissionId(e.target.value)} placeholder={tr('support.supporthub.deliveryid_uuid')} />
             </div>
             <div>
-              <Label>{role === 'CLIENT' ? 'ID livreur (respondent)' : 'ID plateforme / contrepartie'}</Label>
+              <Label>{role === 'CLIENT' ? tr('support.supporthub.id_livreur_respondent') : tr('support.supporthub.id_plateforme_contrepartie')}</Label>
               <Input
                 className="mt-1.5 font-mono text-sm"
                 value={dispRespondentId}
                 onChange={(e) => setDispRespondentId(e.target.value)}
-                placeholder={role === 'CLIENT' ? 'assignedDeliveryPersonId' : 'UUID contrepartie'}
+                placeholder={role === 'CLIENT' ? 'assignedDeliveryPersonId' : tr('support.supporthub.uuid_contrepartie')}
               />
             </div>
             <div>
-              <Label>Motif</Label>
+              <Label>{tr('support.supporthub.motif')}</Label>
               <Select value={dispCause} onValueChange={setDispCause}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -680,16 +677,16 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               </Select>
             </div>
             <div>
-              <Label>Description</Label>
+              <Label>{tr('freelancer.description')}</Label>
               <Textarea className="mt-1.5" rows={4} value={dispDesc} onChange={(e) => setDispDesc(e.target.value)} />
             </div>
             <Button
-              className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white"
+              className="w-full bg-primary text-white"
               disabled={submitting}
               onClick={() => void handleOpenDispute()}
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Ouvrir le litige
+              {tr('support.supporthub.ouvrir_le_litige')}
             </Button>
           </CardContent>
         </Card>
@@ -697,7 +694,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
 
       {view.kind === 'incident' && (
         detailLoading || !incidentDetail ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+          <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-accent-strong" /></div>
         ) : (
           <div className="space-y-4">
             <Card>
@@ -713,10 +710,10 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               <CardContent className="space-y-3 text-sm">
                 <p>{incidentDetail.description}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <div>Mission<br /><span className="font-mono text-foreground">{incidentDetail.missionId}</span></div>
-                  <div>Sévérité<br /><span className="text-foreground">{incidentDetail.severity ?? '—'}</span></div>
-                  <div>Signalé le<br /><span className="text-foreground">{incidentDetail.reportedAt ? new Date(incidentDetail.reportedAt).toLocaleString('fr-FR') : '—'}</span></div>
-                  <div>Tracking<br /><span className="text-foreground">{incidentDetail.trackingCode || '—'}</span></div>
+                  <div>{tr('mediator.mediatorworkspace.mission')}<br /><span className="font-mono text-foreground">{incidentDetail.missionId}</span></div>
+                  <div>{tr('support.supporthub.severite')}<br /><span className="text-foreground">{incidentDetail.severity ?? '—'}</span></div>
+                  <div>{tr('support.supporthub.signale_le')}<br /><span className="text-foreground">{incidentDetail.reportedAt ? new Date(incidentDetail.reportedAt).toLocaleString('fr-FR') : '—'}</span></div>
+                  <div>{tr('support.supporthub.tracking_2')}<br />{incidentDetail.trackingCode ? <CopyCode value={incidentDetail.trackingCode} what={tr('ui.copy.what_tracking')} size="sm" /> : <span className="text-foreground">—</span>}</div>
                 </div>
               </CardContent>
             </Card>
@@ -724,26 +721,26 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
             {canCreateIncident && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm flex items-center gap-2"><FileUp className="w-4 h-4" /> Ajouter une preuve</CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileUp className="w-4 h-4" /> {tr('support.supporthub.ajouter_une_preuve')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <Input type="file" accept="image/*,video/*,.pdf" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} />
                   <Button size="sm" disabled={!evidenceFile || submitting} onClick={() => void handleAttachIncidentEvidence()}>
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                    Envoyer la preuve
+                    {tr('support.supporthub.envoyer_la_preuve')}
                   </Button>
                 </CardContent>
               </Card>
             )}
 
             <Card>
-              <CardHeader><CardTitle className="text-sm">Timeline</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-sm">{tr('support.supporthub.timeline')}</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {timeline.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucun événement.</p>
+                  <p className="text-sm text-muted-foreground">{tr('support.supporthub.aucun_evenement')}</p>
                 ) : (
                   timeline.map((t) => (
-                    <div key={t.id} className="border-l-2 border-orange-200 pl-3 py-1">
+                    <div key={t.id} className="border-l-2 border-accent/40 pl-3 py-1">
                       <p className="text-sm font-medium">{t.eventType}</p>
                       <p className="text-xs text-muted-foreground">{t.occurredAt ? new Date(t.occurredAt).toLocaleString('fr-FR') : ''}</p>
                     </div>
@@ -754,11 +751,11 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
 
             {chain.length > 0 && (
               <Card>
-                <CardHeader><CardTitle className="text-sm">Ancrage blockchain</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-sm">{tr('support.supporthub.ancrage_blockchain')}</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
                   {chain.map((b) => (
                     <div key={b.id} className="text-xs font-mono bg-muted rounded-lg p-2 break-all">
-                      #{b.blockIndex} · {b.eventType} · {b.verified ? 'vérifié' : 'non vérifié'}
+                      #{b.blockIndex} · {b.eventType} · {b.verified ? tr('support.supporthub.verifie') : tr('support.supporthub.non_verifie')}
                       <div className="text-muted-foreground mt-1">{b.currentHash}</div>
                     </div>
                   ))}
@@ -771,7 +768,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
 
       {view.kind === 'dispute' && (
         detailLoading || !disputeDetail ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+          <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-accent-strong" /></div>
         ) : (
           <div className="space-y-4">
             <Card>
@@ -787,26 +784,26 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
               <CardContent className="space-y-3 text-sm">
                 <p>{disputeDetail.description}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <div>Priorité<br /><span className="text-foreground">{disputeDetail.priority}</span></div>
-                  <div>Catégorie<br /><span className="text-foreground">{disputeDetail.category}</span></div>
-                  <div>Déposé le<br /><span className="text-foreground">{disputeDetail.filedAt ? new Date(disputeDetail.filedAt).toLocaleString('fr-FR') : '—'}</span></div>
-                  <div>Échéance<br /><span className="text-foreground">{disputeDetail.deadline ? new Date(disputeDetail.deadline).toLocaleString('fr-FR') : '—'}</span></div>
+                  <div>{tr('billing.admindslpanel.priorite_2')}<br /><span className="text-foreground">{disputeDetail.priority}</span></div>
+                  <div>{tr('support.supporthub.categorie')}<br /><span className="text-foreground">{disputeDetail.category}</span></div>
+                  <div>{tr('support.supporthub.depose_le')}<br /><span className="text-foreground">{disputeDetail.filedAt ? new Date(disputeDetail.filedAt).toLocaleString('fr-FR') : '—'}</span></div>
+                  <div>{tr('mediator.mediatorworkspace.echeance')}<br /><span className="text-foreground">{disputeDetail.deadline ? new Date(disputeDetail.deadline).toLocaleString('fr-FR') : '—'}</span></div>
                 </div>
                 {disputeDetail.sla && (
                   <div className="rounded-lg bg-muted p-3 text-xs">
-                    SLA · réponse {disputeDetail.sla.responseBreached ? 'dépassée' : 'OK'} · résolution{' '}
-                    {disputeDetail.sla.resolutionBreached ? 'dépassée' : 'OK'}
+                    {tr('support.supporthub.sla_reponse')} {disputeDetail.sla.responseBreached ? tr('support.supporthub.depassee') : 'OK'} {tr('support.supporthub.resolution_2')}{' '}
+                    {disputeDetail.sla.resolutionBreached ? tr('support.supporthub.depassee') : 'OK'}
                   </div>
                 )}
                 {disputeDetail.resolution && (
                   <div className="rounded-lg border border-border p-3 text-sm">
-                    <p className="font-semibold">Résolution</p>
+                    <p className="font-semibold">{tr('support.supporthub.resolution')}</p>
                     <p className="text-muted-foreground mt-1">{disputeDetail.resolution.summary || disputeDetail.resolution.type}</p>
                   </div>
                 )}
                 {disputeDetail.compensation && (
                   <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
-                    Indemnisation : {disputeDetail.compensation.formatted || `${disputeDetail.compensation.amount} ${disputeDetail.compensation.currency}`}
+                    {tr('mediator.mediatorworkspace.indemnisation')} {disputeDetail.compensation.formatted || `${disputeDetail.compensation.amount} ${disputeDetail.compensation.currency}`}
                   </div>
                 )}
               </CardContent>
@@ -814,11 +811,11 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm flex items-center gap-2"><FileUp className="w-4 h-4" /> Preuves</CardTitle>
+                <CardTitle className="text-sm flex items-center gap-2"><FileUp className="w-4 h-4" /> {tr('app.preuves')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {(disputeDetail.evidences ?? []).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucune preuve.</p>
+                  <p className="text-sm text-muted-foreground">{tr('mediator.mediatorworkspace.aucune_preuve')}</p>
                 ) : (
                   (disputeDetail.evidences ?? []).map((ev) => (
                     <div key={ev.id} className="flex items-center justify-between gap-2 text-sm border rounded-lg p-2">
@@ -826,32 +823,59 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                         <p className="font-medium">{ev.type}</p>
                         <p className="text-xs text-muted-foreground">{ev.description || ev.fileKey}</p>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => void openSignedUrl(ev.fileKey)}>Ouvrir</Button>
+                      <Button variant="outline" size="sm" onClick={() => void openSignedUrl(ev.fileKey)}>{tr('mediator.mediatorworkspace.ouvrir')}</Button>
                     </div>
                   ))
                 )}
                 <Input type="file" accept="image/*,video/*,.pdf" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} />
-                <Input placeholder="Description (optionnel)" value={evidenceDesc} onChange={(e) => setEvidenceDesc(e.target.value)} />
+                <Input placeholder={tr('support.supporthub.description_optionnel')} value={evidenceDesc} onChange={(e) => setEvidenceDesc(e.target.value)} />
                 <Button size="sm" disabled={!evidenceFile || submitting} onClick={() => void handleAttachDisputeEvidence()}>
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                  Ajouter une preuve
+                  {tr('support.supporthub.ajouter_une_preuve')}
                 </Button>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Commentaire</CardTitle>
+                <CardTitle className="text-sm flex items-center gap-2"><MessageSquare className="w-4 h-4" /> {tr('app.echanges')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2" data-testid="dispute-thread">
+                {visibleComments(disputeDetail.comments, false).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{tr('support.supporthub.aucun_message_pour_le_moment')}</p>
+                ) : (
+                  visibleComments(disputeDetail.comments, false).map((c) => (
+                    <div
+                      key={c.id}
+                      className={cn(
+                        'rounded-lg border p-2 text-sm',
+                        c.authorType === 'MEDIATOR' ? 'bg-blue-50 border-blue-200' : 'bg-muted',
+                      )}
+                    >
+                      <p className="text-xs text-muted-foreground mb-1">
+                        {c.authorType === 'MEDIATOR' ? tr('support.supporthub.mediateur') : c.authorId === actorId ? tr('support.supporthub.vous') : tr('support.supporthub.contrepartie')}
+                        {c.postedAt ? ` · ${new Date(c.postedAt).toLocaleString('fr-FR')}` : ''}
+                      </p>
+                      <p className="whitespace-pre-wrap">{c.content}</p>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm flex items-center gap-2"><MessageSquare className="w-4 h-4" /> {tr('livraison.id.notation.commentaire')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Votre message…" />
+                <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={tr('support.supporthub.votre_message')} />
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={!comment.trim() || submitting} onClick={() => void handleComment()}>
-                    Publier
+                    {tr('user.publier')}
                   </Button>
                   {disputeDetail.claimantId === actorId && (
                     <Button size="sm" variant="destructive" disabled={submitting} onClick={() => void handleWithdraw()}>
-                      <Trash2 className="w-4 h-4 mr-1" /> Retirer le litige
+                      <Trash2 className="w-4 h-4 mr-1" /> {tr('support.supporthub.retirer_le_litige')}
                     </Button>
                   )}
                 </div>

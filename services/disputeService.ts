@@ -1,17 +1,22 @@
+import { translate, lazyValue } from '@/lib/i18n/global'
 import apiClient from '@/lib/axios'
 
 const API_URL = '/api/v1/disputes'
 
-export const DISPUTE_CAUSE_OPTIONS = [
-  { value: 'PACKAGE_LOST', label: 'Colis perdu' },
-  { value: 'PACKAGE_DAMAGED', label: 'Colis endommagé' },
-  { value: 'DELIVERY_DELAYED', label: 'Livraison retardée' },
-  { value: 'WRONG_CONTENT', label: 'Contenu incorrect' },
-  { value: 'NON_DELIVERY', label: 'Non-livraison' },
-  { value: 'FRAUD', label: 'Fraude' },
-  { value: 'PAYMENT_DISPUTE', label: 'Litige de paiement' },
-  { value: 'OTHER', label: 'Autre' },
-] as const
+export const DISPUTE_CAUSE_OPTIONS = lazyValue(() => {
+  return (
+([
+  { value: 'PACKAGE_LOST', label: translate('app.colis_perdu') },
+  { value: 'PACKAGE_DAMAGED', label: translate('app.colis_endommage_2') },
+  { value: 'DELIVERY_DELAYED', label: translate('services.disputeservice.livraison_retardee') },
+  { value: 'WRONG_CONTENT', label: translate('services.disputeservice.contenu_incorrect') },
+  { value: 'NON_DELIVERY', label: translate('app.non_livraison') },
+  { value: 'FRAUD', label: translate('services.disputeservice.fraude') },
+  { value: 'PAYMENT_DISPUTE', label: translate('services.disputeservice.litige_de_paiement') },
+  { value: 'OTHER', label: translate('services.disputeservice.autre') },
+] as const)
+  )
+})
 
 export type DisputeCause = (typeof DISPUTE_CAUSE_OPTIONS)[number]['value']
 export type DisputeCategory = 'MISSION_GO' | 'FREELANCER_CLAIM'
@@ -73,6 +78,15 @@ export interface DisputeEvidence {
   evidenceHash?: string
 }
 
+export interface DisputeComment {
+  id: string
+  authorId: string
+  authorType: 'CLAIMANT' | 'RESPONDENT' | 'MEDIATOR' | string
+  content: string
+  internal: boolean
+  postedAt?: string
+}
+
 export interface DisputeSla {
   responseHours?: number
   investigationDays?: number
@@ -104,6 +118,8 @@ export interface DisputeDetail extends DisputeSummary {
     formatted?: string
   } | null
   evidences?: DisputeEvidence[]
+  /** Fil de discussion ; les notes internes ne sont renvoyées qu'aux médiateurs. */
+  comments?: DisputeComment[]
   sla?: DisputeSla | null
   respondentOrgId?: string | null
   impliedSubDelivererId?: string | null

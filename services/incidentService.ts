@@ -1,20 +1,25 @@
+import { translate, lazyValue } from '@/lib/i18n/global'
 import apiClient from '@/lib/axios'
 
 const API_URL = '/api/v1/incidents'
 
 /** Sous-ensemble validé pour Go/Freelancer (hors catalogue agence 140+). */
-export const INCIDENT_TYPE_OPTIONS = [
-  { value: 'FREELANCER_OFFLINE_SUDDEN', label: 'Hors ligne soudain' },
-  { value: 'FREELANCER_NO_EQUIPMENT', label: 'Équipement manquant' },
-  { value: 'FREELANCER_FRAUD_GEOLOCATION', label: 'Fraude géolocalisation' },
-  { value: 'FREELANCER_REPUTATION_INSUFFICIENT', label: 'Réputation insuffisante' },
-  { value: 'FREELANCER_ABANDONED_MID_DELIVERY', label: 'Abandon en cours de livraison' },
-  { value: 'SLA_BREACH_TRAFFIC_DELAY', label: 'Retard (trafic)' },
-  { value: 'PARCEL_PHYSICALLY_DAMAGED', label: 'Colis endommagé' },
-  { value: 'DRIVER_GPS_LOSS', label: 'Perte GPS' },
-  { value: 'VEHICLE_TIRE_PUNCTURE', label: 'Problème véhicule (crevaison)' },
-  { value: 'VEHICLE_ENGINE_FAILURE', label: 'Panne moteur' },
-] as const
+export const INCIDENT_TYPE_OPTIONS = lazyValue(() => {
+  return (
+([
+  { value: 'FREELANCER_OFFLINE_SUDDEN', label: translate('services.incidentservice.hors_ligne_soudain') },
+  { value: 'FREELANCER_NO_EQUIPMENT', label: translate('services.incidentservice.equipement_manquant') },
+  { value: 'FREELANCER_FRAUD_GEOLOCATION', label: translate('services.incidentservice.fraude_geolocalisation') },
+  { value: 'FREELANCER_REPUTATION_INSUFFICIENT', label: translate('services.incidentservice.reputation_insuffisante') },
+  { value: 'FREELANCER_ABANDONED_MID_DELIVERY', label: translate('services.incidentservice.abandon_en_cours_de_livraison') },
+  { value: 'SLA_BREACH_TRAFFIC_DELAY', label: translate('services.incidentservice.retard_trafic') },
+  { value: 'PARCEL_PHYSICALLY_DAMAGED', label: translate('app.colis_endommage_2') },
+  { value: 'DRIVER_GPS_LOSS', label: translate('services.incidentservice.perte_gps') },
+  { value: 'VEHICLE_TIRE_PUNCTURE', label: translate('services.incidentservice.probleme_vehicule_crevaison') },
+  { value: 'VEHICLE_ENGINE_FAILURE', label: translate('services.incidentservice.panne_moteur') },
+] as const)
+  )
+})
 
 export type FreelancerIncidentType = (typeof INCIDENT_TYPE_OPTIONS)[number]['value']
 
@@ -150,4 +155,18 @@ export async function attachIncidentEvidence(
 
 export function incidentTypeLabel(type: string): string {
   return INCIDENT_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type
+}
+
+/** Actions de gestion (permission incident:manage côté Core : médiateur / gestionnaire). */
+export async function resolveIncident(
+  incidentId: string,
+  payload: { resolvedByActorId: string; resolutionMode: string; resolutionNotes?: string },
+): Promise<IncidentResponse> {
+  return (await apiClient.post<IncidentResponse>(`${API_URL}/${incidentId}/resolve`, payload)).data
+}
+
+export async function closeIncident(incidentId: string, closedByActorId: string): Promise<IncidentResponse> {
+  return (
+    await apiClient.post<IncidentResponse>(`${API_URL}/${incidentId}/close`, null, { params: { closedByActorId } })
+  ).data
 }

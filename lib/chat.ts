@@ -1,0 +1,329 @@
+import { translate } from '@/lib/i18n/global'
+/**
+ * Logique pure de la messagerie de négociation : fusion des messages (envoi optimiste, doublons,
+ * ordre), groupement par jour et par auteur, accusés de lecture, réduction des événements en direct.
+ * Aucun accès réseau ni DOM : tout est testable.
+ */
+
+export interface ChatSender {
+  id: string
+  firstName: string
+  lastName: string
+  userType: 'CLIENT' | 'LIVREUR' | string
+}
+
+export interface ChatAttachment {
+  id?: string
+  /** Clé de stockage du fichier (identifiant renvoyé par le module de fichiers à l'envoi). */
+  fileRef: string
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+}
+
+/**
+ * Ce que le module de négociation (Go-Freelancer) ne renvoie pas : modification, réponse, épingle, suppression,
+ * pièces jointes et réactions. Ces informations viennent de `tnt-chat-core` et se fusionnent par identifiant.
+ */
+export interface ChatMeta {
+  replyToId?: string | null
+  editedAt?: string | null
+  pinned?: boolean
+  /** Supprimé par son auteur : la ligne reste, le texte est remplacé par le Core. */
+  removed?: boolean
+  attachments?: ChatAttachment[]
+  /** Emoji → nombre de personnes. */
+  reactions?: Record<string, number>
+}
+
+export interface ChatMessage extends ChatMeta {
+  id: string
+  announcementId: string
+  senderId: string
+  content: string
+  createdAt: string
+  readAt?: string | null
+  sender: ChatSender
+}
+
+/** Message affiché : réel ou en cours d'envoi / en échec côté navigateur. */
+export interface ViewMessage extends ChatMessage {
+  /** sent = confirmé par le Core ; sending / failed = local. */
+  state: 'sent' | 'sending' | 'failed'
+  /** Identifiant local, commun au message optimiste et à sa confirmation. */
+  clientKey?: string
+  /** Clé de traduction de la raison d'un échec d'envoi (voir `describeChatError`). */
+  failReason?: ChatErrorKey
+}
+
+export type ChatErrorKey = 'chat.err.forbidden' | 'chat.err.closed' | 'chat.err.rate' | 'chat.err.invalid' | 'chat.err.offline' | 'chat.err.generic'
+
+/**
+ * Raison lisible d'un refus du Core sur la messagerie de négociation : 403 (pas participant, pas encore répondu à
+ * l'annonce, ou bloqué), 409 (conversation fermée), 429 (trop de messages), 400 (message vide ou trop long).
+ */
+export function describeChatError(err: unknown): ChatErrorKey {
+  const status = (err as { response?: { status?: number } })?.response?.status
+  if (status === 403) return 'chat.err.forbidden'
+  if (status === 409) return 'chat.err.closed'
+  if (status === 429) return 'chat.err.rate'
+  if (status === 400) return 'chat.err.invalid'
+  if (!status) return 'chat.err.offline'
+  return 'chat.err.generic'
+}
+
+/** Un refus définitif : réessayer tel quel ne servirait à rien. */
+export const isFinalChatError = (key: ChatErrorKey | undefined) => key === 'chat.err.forbidden' || key === 'chat.err.closed' || key === 'chat.err.invalid'
+
+export type ChatEvent =
+  | { type: 'message'; message: ChatMessage }
+  | { type: 'read'; actorId: string; readAt: string }
+  | { type: 'typing'; actorId: string }
+  /** Un message existant a changé (modifié, supprimé, réaction, épinglé) : on relit ses détails. */
+  | { type: 'edited' | 'removed' | 'reaction' | 'pinned'; message?: ChatMessage }
+  /** La modération a fermé / rouvert la conversation. */
+  | { type: 'closed' | 'reopened' }
+
+/** Décode un événement SSE du Core ; renvoie null pour tout ce qui n'est pas exploitable. */
+export function parseChatEvent(data: string): ChatEvent | null {
+  try {
+    const raw = JSON.parse(data)
+    if (raw?.type === 'message' && raw.message?.id) return { type: 'message', message: raw.message as ChatMessage }
+    if (raw?.type === 'read' && raw.actorId && raw.readAt) return { type: 'read', actorId: raw.actorId, readAt: raw.readAt }
+    if (raw?.type === 'typing' && raw.actorId) return { type: 'typing', actorId: raw.actorId }
+    if (['edited', 'removed', 'reaction', 'pinned'].includes(raw?.type)) {
+      return { type: raw.type, message: raw.message?.id ? (raw.message as ChatMessage) : undefined }
+    }
+    if (raw?.type === 'closed' || raw?.type === 'reopened') return { type: raw.type }
+  } catch {
+    /* flux corrompu : ignoré */
+  }
+  return null
+}
+
+const byTime = (a: ViewMessage, b: ViewMessage) =>
+  Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id)
+
+/** Message optimiste créé au clic sur « Envoyer », avant la réponse du Core. */
+export function optimisticMessage(args: {
+  clientKey: string
+  announcementId: string
+  me: ChatSender
+  content: string
+  now?: Date
+}): ViewMessage {
+  return {
+    id: `local-${args.clientKey}`,
+    clientKey: args.clientKey,
+    announcementId: args.announcementId,
+    senderId: args.me.id,
+    content: args.content,
+    createdAt: (args.now ?? new Date()).toISOString(),
+    readAt: null,
+    sender: args.me,
+    state: 'sending',
+  }
+}
+
+/**
+ * Fusionne des messages confirmés dans la liste affichée : pas de doublon par id, le message confirmé
+ * remplace son équivalent optimiste (même auteur, même texte, encore en cours d'envoi), tri chronologique.
+ */
+export function mergeMessages(current: ViewMessage[], incoming: ChatMessage[]): ViewMessage[] {
+  const out = [...current]
+  for (const m of incoming) {
+    const existing = out.findIndex((x) => x.id === m.id)
+    if (existing >= 0) {
+      out[existing] = { ...out[existing], ...m, state: 'sent' }
+      continue
+    }
+    const pending = out.findIndex(
+      (x) => x.state === 'sending' && x.senderId === m.senderId && x.content.trim() === m.content.trim(),
+    )
+    if (pending >= 0) {
+      out[pending] = { ...m, state: 'sent', clientKey: out[pending].clientKey }
+      continue
+    }
+    out.push({ ...m, state: 'sent' })
+  }
+  return out.sort(byTime)
+}
+
+/** Marque comme lus les messages de `readerIsOther` : l'autre partie vient de lire jusqu'à `readAt`. */
+export function applyRead(messages: ViewMessage[], readerId: string, readAt: string): ViewMessage[] {
+  return messages.map((m) =>
+    m.state === 'sent' && m.senderId !== readerId && !m.readAt ? { ...m, readAt } : m,
+  )
+}
+
+export function markFailed(messages: ViewMessage[], clientKey: string, failReason?: ChatErrorKey): ViewMessage[] {
+  return messages.map((m) => (m.clientKey === clientKey && m.state === 'sending' ? { ...m, state: 'failed', failReason } : m))
+}
+
+export function markSending(messages: ViewMessage[], clientKey: string): ViewMessage[] {
+  return messages.map((m) => (m.clientKey === clientKey ? { ...m, state: 'sending', failReason: undefined } : m))
+}
+
+export function removeLocal(messages: ViewMessage[], clientKey: string): ViewMessage[] {
+  return messages.filter((m) => m.clientKey !== clientKey)
+}
+
+/** Nombre de messages de l'autre partie que `me` n'a pas encore lus. */
+export function unreadCount(messages: ViewMessage[], me: string): number {
+  return messages.filter((m) => m.state === 'sent' && m.senderId !== me && !m.readAt).length
+}
+
+export type Receipt = 'sending' | 'failed' | 'sent' | 'read'
+
+export function receiptOf(m: ViewMessage): Receipt {
+  if (m.state === 'sending') return 'sending'
+  if (m.state === 'failed') return 'failed'
+  return m.readAt ? 'read' : 'sent'
+}
+
+export interface MessageRun {
+  authorId: string
+  mine: boolean
+  sender: ChatSender
+  messages: ViewMessage[]
+}
+
+export type ThreadItem =
+  | { kind: 'day'; key: string; label: string }
+  | { kind: 'run'; key: string; run: MessageRun }
+
+/** « Aujourd'hui », « Hier » ou la date longue. */
+export function dayLabel(iso: string, now: Date = new Date(), locale = 'fr'): string {
+  const d = new Date(iso)
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((startOf(now) - startOf(d)) / 86_400_000)
+  if (diff === 0) return translate('chat.day.today')
+  if (diff === 1) return translate('chat.day.yesterday')
+  return d.toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(diff > 300 ? { year: 'numeric' } : {}) })
+}
+
+const RUN_GAP_MS = 5 * 60_000
+
+/**
+ * Découpe la conversation en séparateurs de jour et en « séries » de messages du même auteur
+ * (interrompues par un changement de jour ou par plus de 5 minutes de silence).
+ */
+export function buildThread(messages: ViewMessage[], me: string, now: Date = new Date(), locale = 'fr'): ThreadItem[] {
+  const items: ThreadItem[] = []
+  let lastDay = ''
+  let run: MessageRun | null = null
+  let lastAt = 0
+  for (const m of messages) {
+    const day = new Date(m.createdAt).toDateString()
+    const at = Date.parse(m.createdAt)
+    if (day !== lastDay) {
+      items.push({ kind: 'day', key: `day-${day}`, label: dayLabel(m.createdAt, now, locale) })
+      lastDay = day
+      run = null
+    }
+    if (!run || run.authorId !== m.senderId || at - lastAt > RUN_GAP_MS) {
+      run = { authorId: m.senderId, mine: m.senderId === me, sender: m.sender, messages: [] }
+      items.push({ kind: 'run', key: `run-${m.clientKey ?? m.id}`, run })
+    }
+    run.messages.push(m)
+    lastAt = at
+  }
+  return items
+}
+
+export function initials(first?: string, last?: string): string {
+  const out = `${(first ?? '').trim()[0] ?? ''}${(last ?? '').trim()[0] ?? ''}`.toUpperCase()
+  return out || '?'
+}
+
+export function displayName(s: Pick<ChatSender, 'firstName' | 'lastName' | 'userType'>): string {
+  const name = `${s.firstName ?? ''} ${s.lastName ?? ''}`.trim()
+  return name || (s.userType === 'LIVREUR' ? translate('admin.livreur') : translate('chat.role.client'))
+}
+
+export function timeLabel(iso: string, locale = 'fr'): string {
+  return new Date(iso).toLocaleTimeString(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Réponses rapides proposées selon le rôle : prix, horaires, confirmation. */
+export function quickReplies(role: 'CLIENT' | 'LIVREUR', offeredPrice?: number): string[] {
+  if (role === 'LIVREUR') {
+    return [
+      translate('lib.chat.c_est_d_accord_pour'),
+      translate('chat.quick.in_30_min'),
+      offeredPrice ? translate('lib.chat.je_peux_le_faire_a', { round: Math.round(offeredPrice * 1.1) }) : translate('lib.chat.pouvez_vous_ajuster_le_prix'),
+      translate('lib.chat.pouvez_vous_m_envoyer_l'),
+    ]
+  }
+  return [
+    offeredPrice ? translate('lib.chat.pouvez_vous_descendre_a_fcfa', { round: Math.round(offeredPrice * 0.9) }) : translate('lib.chat.pouvez_vous_baisser_le_prix'),
+    translate('lib.chat.quand_pouvez_vous_passer'),
+    translate('lib.chat.c_est_d_accord_je'),
+    translate('lib.chat.le_colis_est_fragile_merci'),
+  ]
+}
+
+/** Durée pendant laquelle « écrit… » reste affiché sans nouveau signal. */
+export const TYPING_TTL_MS = 4000
+/** Délai minimal entre deux signaux de saisie envoyés au Core. */
+export const TYPING_THROTTLE_MS = 2500
+
+/** Faut-il envoyer un nouveau signal de saisie ? (anti-rafale) */
+export function shouldSendTyping(lastSentAt: number, now: number): boolean {
+  return now - lastSentAt >= TYPING_THROTTLE_MS
+}
+
+export const MAX_MESSAGE_LENGTH = 2000
+
+// ── Ce qui vient de tnt-chat-core : modifier, répondre, réagir, épingler, joindre, signaler ──────────────────────
+
+/** Fenêtre pendant laquelle l'auteur peut modifier son message (valeur par défaut du Core : 15 minutes). */
+export const EDIT_WINDOW_MS = 15 * 60_000
+
+/** Réactions proposées d'un geste. */
+export const QUICK_EMOJIS = ['👍', '✅', '🙏', '❤️', '😂'] as const
+
+/** Limites de tnt-chat-core pour les pièces jointes (5 fichiers de 25 Mo, types image/audio/vidéo/PDF/texte). */
+export const MAX_ATTACHMENTS = 5
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+export const ALLOWED_MIME_PREFIXES = ['image/', 'audio/', 'video/', 'application/pdf', 'text/plain']
+
+/** Raison pour laquelle un fichier est refusé avant même l'envoi ; `null` s'il convient. */
+export function attachmentProblem(file: Pick<File, 'type' | 'size'>): 'chat.file.type' | 'chat.file.size' | null {
+  if (!ALLOWED_MIME_PREFIXES.some((p) => file.type.toLowerCase().startsWith(p))) return 'chat.file.type'
+  if (file.size > MAX_ATTACHMENT_BYTES) return 'chat.file.size'
+  return null
+}
+
+/** Colle les détails relus auprès de `tnt-chat-core` sur les messages affichés (par identifiant). */
+export function applyMeta(messages: ViewMessage[], meta: Map<string, ChatMeta>): ViewMessage[] {
+  if (meta.size === 0) return messages
+  return messages.map((m) => {
+    const x = meta.get(m.id)
+    return x ? { ...m, replyToId: x.replyToId ?? null, editedAt: x.editedAt ?? null, pinned: !!x.pinned, removed: !!x.removed, attachments: x.attachments ?? [], reactions: x.reactions ?? {} } : m
+  })
+}
+
+/** Le message peut-il encore être modifié par `me` ? (le dernier mot reste au Core, qui refuse hors fenêtre) */
+export function canEdit(m: ViewMessage, me: string, now: number = Date.now()): boolean {
+  return m.state === 'sent' && m.senderId === me && !m.removed && !!m.content && now - Date.parse(m.createdAt) <= EDIT_WINDOW_MS
+}
+
+export const canDelete = (m: ViewMessage, me: string) => m.state === 'sent' && m.senderId === me && !m.removed
+
+/** Messages épinglés, dans l'ordre de la conversation. */
+export const pinnedOf = (messages: ViewMessage[]) => messages.filter((m) => m.pinned && !m.removed)
+
+/** Aperçu court d'un message cité ou épinglé. */
+export function snippet(m: Pick<ViewMessage, 'content' | 'attachments' | 'removed'> | undefined, max = 90): string {
+  if (!m) return ''
+  if (m.removed) return translate('chat.removed')
+  const text = m.content.trim() || (m.attachments?.[0]?.fileName ?? '')
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+/** Réactions triées : les plus fréquentes d'abord. */
+export const reactionList = (m: Pick<ViewMessage, 'reactions'>): Array<[string, number]> =>
+  Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+
+export const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} Mo` : n >= 1024 ? `${Math.round(n / 1024)} Ko` : `${n} o`)

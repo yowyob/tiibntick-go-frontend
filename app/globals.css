@@ -1,158 +1,413 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'leaflet/dist/leaflet.css';
+@import './dark-overrides.css';
 
 @custom-variant dark (&:is(.dark *));
 
-/* Light — gris cassé chaud / pierre douce (pas de blanc agressif) */
+/*
+ * TiiBnTick Go — thème « papier », repris de la plateforme d'administration (Entry Frontend) :
+ * fond chaud, encre presque noire, filets fins, UNE couleur d'accent (l'orange TiiBnTick) réservée à l'action
+ * principale, à l'état actif et au focus. Les valeurs vivent ici et nulle part ailleurs : un composant n'écrit
+ * jamais une couleur en dur. Contrastes AA vérifiés (clair et sombre).
+ */
 :root {
-  /* Fond apaisant : pierre tiède légèrement verdâtre */
-  --background: oklch(0.935 0.012 95);
-  --foreground: oklch(0.34 0.025 55);
-  /* Cartes : un cran plus claires, jamais blanc pur */
-  --card: oklch(0.965 0.008 95);
-  --card-foreground: oklch(0.34 0.025 55);
-  --popover: oklch(0.965 0.008 95);
-  --popover-foreground: oklch(0.34 0.025 55);
-  /* Orange brand adouci (moins saturé = moins agressif) */
-  --primary: oklch(0.62 0.145 48);
-  --primary-foreground: oklch(0.98 0.005 95);
-  --secondary: oklch(0.91 0.014 100);
-  --secondary-foreground: oklch(0.38 0.025 55);
-  --muted: oklch(0.90 0.014 100);
-  --muted-foreground: oklch(0.50 0.02 60);
-  --accent: oklch(0.92 0.02 85);
-  --accent-foreground: oklch(0.48 0.12 48);
-  --destructive: oklch(0.52 0.18 27);
-  --destructive-foreground: oklch(0.98 0.005 95);
-  --border: oklch(0.86 0.014 95);
-  --input: oklch(0.88 0.012 95);
-  --ring: oklch(0.62 0.145 48);
-  --chart-1: oklch(0.62 0.145 48);
-  --chart-2: oklch(0.68 0.10 75);
-  --chart-3: oklch(0.55 0.08 140);
-  --chart-4: oklch(0.72 0.08 50);
-  --chart-5: oklch(0.58 0.10 40);
+  color-scheme: light;
+  --paper: #f6f5f1;
+  --panel: #ffffff;
+  --sunken: #f0eee8;
+  --ink: #14130f;
+  --mute: #5f5c52;
+  --faint: #8f8b7e;
+  --line: #e4e1d8;
+  --hair: #ece9e1;
+  --accent: #ea580c;
+  --accent-strong: #c2410c;
+  --accent-ink: #ffffff;
+  --accent-soft: #fff1e6;
+  --ok: #1f7a4d;
+  --warn: #a86400;
+  --bad: #b42318;
+  --info: #2b5fa8;
+  --scrim: 20 19 15;
+
+  /* Échelle neutre : les anciennes classes gray/slate/zinc/neutral/stone suivent le thème sans `dark:`. */
+  --n-50: #fafaf8;
+  --n-100: #f4f3ee;
+  --n-200: #e7e4dc;
+  --n-300: #d3cfc4;
+  --n-400: #8f8b7e;
+  --n-500: #6b675c;
+  --n-600: #5f5c52;
+  --n-700: #45423a;
+  --n-800: #2b2924;
+  --n-900: #14130f;
+  --n-950: #0c0b09;
+
+  /* Teintes d'état : toutes les anciennes échelles de couleur suivent les jetons ok / warn / bad / info (clair et sombre). */
+  --color-red-50: color-mix(in oklab, var(--bad) 7%, var(--panel));
+  --color-red-100: color-mix(in oklab, var(--bad) 13%, var(--panel));
+  --color-red-200: color-mix(in oklab, var(--bad) 24%, var(--panel));
+  --color-red-300: color-mix(in oklab, var(--bad) 42%, var(--panel));
+  --color-red-400: color-mix(in oklab, var(--bad) 72%, var(--panel));
+  --color-red-500: var(--bad);
+  --color-red-600: color-mix(in oklab, var(--bad) 92%, var(--ink));
+  --color-red-700: color-mix(in oklab, var(--bad) 80%, var(--ink));
+  --color-red-800: color-mix(in oklab, var(--bad) 64%, var(--ink));
+  --color-red-900: color-mix(in oklab, var(--bad) 48%, var(--ink));
+  --color-red-950: color-mix(in oklab, var(--bad) 32%, var(--ink));
+  --color-rose-50: color-mix(in oklab, var(--bad) 7%, var(--panel));
+  --color-rose-100: color-mix(in oklab, var(--bad) 13%, var(--panel));
+  --color-rose-200: color-mix(in oklab, var(--bad) 24%, var(--panel));
+  --color-rose-300: color-mix(in oklab, var(--bad) 42%, var(--panel));
+  --color-rose-400: color-mix(in oklab, var(--bad) 72%, var(--panel));
+  --color-rose-500: var(--bad);
+  --color-rose-600: color-mix(in oklab, var(--bad) 92%, var(--ink));
+  --color-rose-700: color-mix(in oklab, var(--bad) 80%, var(--ink));
+  --color-rose-800: color-mix(in oklab, var(--bad) 64%, var(--ink));
+  --color-rose-900: color-mix(in oklab, var(--bad) 48%, var(--ink));
+  --color-rose-950: color-mix(in oklab, var(--bad) 32%, var(--ink));
+  --color-green-50: color-mix(in oklab, var(--ok) 7%, var(--panel));
+  --color-green-100: color-mix(in oklab, var(--ok) 13%, var(--panel));
+  --color-green-200: color-mix(in oklab, var(--ok) 24%, var(--panel));
+  --color-green-300: color-mix(in oklab, var(--ok) 42%, var(--panel));
+  --color-green-400: color-mix(in oklab, var(--ok) 72%, var(--panel));
+  --color-green-500: var(--ok);
+  --color-green-600: color-mix(in oklab, var(--ok) 92%, var(--ink));
+  --color-green-700: color-mix(in oklab, var(--ok) 80%, var(--ink));
+  --color-green-800: color-mix(in oklab, var(--ok) 64%, var(--ink));
+  --color-green-900: color-mix(in oklab, var(--ok) 48%, var(--ink));
+  --color-green-950: color-mix(in oklab, var(--ok) 32%, var(--ink));
+  --color-emerald-50: color-mix(in oklab, var(--ok) 7%, var(--panel));
+  --color-emerald-100: color-mix(in oklab, var(--ok) 13%, var(--panel));
+  --color-emerald-200: color-mix(in oklab, var(--ok) 24%, var(--panel));
+  --color-emerald-300: color-mix(in oklab, var(--ok) 42%, var(--panel));
+  --color-emerald-400: color-mix(in oklab, var(--ok) 72%, var(--panel));
+  --color-emerald-500: var(--ok);
+  --color-emerald-600: color-mix(in oklab, var(--ok) 92%, var(--ink));
+  --color-emerald-700: color-mix(in oklab, var(--ok) 80%, var(--ink));
+  --color-emerald-800: color-mix(in oklab, var(--ok) 64%, var(--ink));
+  --color-emerald-900: color-mix(in oklab, var(--ok) 48%, var(--ink));
+  --color-emerald-950: color-mix(in oklab, var(--ok) 32%, var(--ink));
+  --color-teal-50: color-mix(in oklab, var(--ok) 7%, var(--panel));
+  --color-teal-100: color-mix(in oklab, var(--ok) 13%, var(--panel));
+  --color-teal-200: color-mix(in oklab, var(--ok) 24%, var(--panel));
+  --color-teal-300: color-mix(in oklab, var(--ok) 42%, var(--panel));
+  --color-teal-400: color-mix(in oklab, var(--ok) 72%, var(--panel));
+  --color-teal-500: var(--ok);
+  --color-teal-600: color-mix(in oklab, var(--ok) 92%, var(--ink));
+  --color-teal-700: color-mix(in oklab, var(--ok) 80%, var(--ink));
+  --color-teal-800: color-mix(in oklab, var(--ok) 64%, var(--ink));
+  --color-teal-900: color-mix(in oklab, var(--ok) 48%, var(--ink));
+  --color-teal-950: color-mix(in oklab, var(--ok) 32%, var(--ink));
+  --color-lime-50: color-mix(in oklab, var(--ok) 7%, var(--panel));
+  --color-lime-100: color-mix(in oklab, var(--ok) 13%, var(--panel));
+  --color-lime-200: color-mix(in oklab, var(--ok) 24%, var(--panel));
+  --color-lime-300: color-mix(in oklab, var(--ok) 42%, var(--panel));
+  --color-lime-400: color-mix(in oklab, var(--ok) 72%, var(--panel));
+  --color-lime-500: var(--ok);
+  --color-lime-600: color-mix(in oklab, var(--ok) 92%, var(--ink));
+  --color-lime-700: color-mix(in oklab, var(--ok) 80%, var(--ink));
+  --color-lime-800: color-mix(in oklab, var(--ok) 64%, var(--ink));
+  --color-lime-900: color-mix(in oklab, var(--ok) 48%, var(--ink));
+  --color-lime-950: color-mix(in oklab, var(--ok) 32%, var(--ink));
+  --color-amber-50: color-mix(in oklab, var(--warn) 7%, var(--panel));
+  --color-amber-100: color-mix(in oklab, var(--warn) 13%, var(--panel));
+  --color-amber-200: color-mix(in oklab, var(--warn) 24%, var(--panel));
+  --color-amber-300: color-mix(in oklab, var(--warn) 42%, var(--panel));
+  --color-amber-400: color-mix(in oklab, var(--warn) 72%, var(--panel));
+  --color-amber-500: var(--warn);
+  --color-amber-600: color-mix(in oklab, var(--warn) 92%, var(--ink));
+  --color-amber-700: color-mix(in oklab, var(--warn) 80%, var(--ink));
+  --color-amber-800: color-mix(in oklab, var(--warn) 64%, var(--ink));
+  --color-amber-900: color-mix(in oklab, var(--warn) 48%, var(--ink));
+  --color-amber-950: color-mix(in oklab, var(--warn) 32%, var(--ink));
+  --color-yellow-50: color-mix(in oklab, var(--warn) 7%, var(--panel));
+  --color-yellow-100: color-mix(in oklab, var(--warn) 13%, var(--panel));
+  --color-yellow-200: color-mix(in oklab, var(--warn) 24%, var(--panel));
+  --color-yellow-300: color-mix(in oklab, var(--warn) 42%, var(--panel));
+  --color-yellow-400: color-mix(in oklab, var(--warn) 72%, var(--panel));
+  --color-yellow-500: var(--warn);
+  --color-yellow-600: color-mix(in oklab, var(--warn) 92%, var(--ink));
+  --color-yellow-700: color-mix(in oklab, var(--warn) 80%, var(--ink));
+  --color-yellow-800: color-mix(in oklab, var(--warn) 64%, var(--ink));
+  --color-yellow-900: color-mix(in oklab, var(--warn) 48%, var(--ink));
+  --color-yellow-950: color-mix(in oklab, var(--warn) 32%, var(--ink));
+  --color-blue-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-blue-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-blue-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-blue-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-blue-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-blue-500: var(--info);
+  --color-blue-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-blue-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-blue-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-blue-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-blue-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-sky-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-sky-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-sky-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-sky-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-sky-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-sky-500: var(--info);
+  --color-sky-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-sky-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-sky-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-sky-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-sky-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-indigo-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-indigo-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-indigo-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-indigo-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-indigo-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-indigo-500: var(--info);
+  --color-indigo-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-indigo-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-indigo-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-indigo-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-indigo-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-cyan-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-cyan-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-cyan-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-cyan-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-cyan-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-cyan-500: var(--info);
+  --color-cyan-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-cyan-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-cyan-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-cyan-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-cyan-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-purple-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-purple-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-purple-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-purple-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-purple-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-purple-500: var(--info);
+  --color-purple-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-purple-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-purple-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-purple-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-purple-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-violet-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-violet-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-violet-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-violet-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-violet-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-violet-500: var(--info);
+  --color-violet-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-violet-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-violet-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-violet-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-violet-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+  --color-pink-50: color-mix(in oklab, var(--bad) 7%, var(--panel));
+  --color-pink-100: color-mix(in oklab, var(--bad) 13%, var(--panel));
+  --color-pink-200: color-mix(in oklab, var(--bad) 24%, var(--panel));
+  --color-pink-300: color-mix(in oklab, var(--bad) 42%, var(--panel));
+  --color-pink-400: color-mix(in oklab, var(--bad) 72%, var(--panel));
+  --color-pink-500: var(--bad);
+  --color-pink-600: color-mix(in oklab, var(--bad) 92%, var(--ink));
+  --color-pink-700: color-mix(in oklab, var(--bad) 80%, var(--ink));
+  --color-pink-800: color-mix(in oklab, var(--bad) 64%, var(--ink));
+  --color-pink-900: color-mix(in oklab, var(--bad) 48%, var(--ink));
+  --color-pink-950: color-mix(in oklab, var(--bad) 32%, var(--ink));
+  --color-fuchsia-50: color-mix(in oklab, var(--info) 7%, var(--panel));
+  --color-fuchsia-100: color-mix(in oklab, var(--info) 13%, var(--panel));
+  --color-fuchsia-200: color-mix(in oklab, var(--info) 24%, var(--panel));
+  --color-fuchsia-300: color-mix(in oklab, var(--info) 42%, var(--panel));
+  --color-fuchsia-400: color-mix(in oklab, var(--info) 72%, var(--panel));
+  --color-fuchsia-500: var(--info);
+  --color-fuchsia-600: color-mix(in oklab, var(--info) 92%, var(--ink));
+  --color-fuchsia-700: color-mix(in oklab, var(--info) 80%, var(--ink));
+  --color-fuchsia-800: color-mix(in oklab, var(--info) 64%, var(--ink));
+  --color-fuchsia-900: color-mix(in oklab, var(--info) 48%, var(--ink));
+  --color-fuchsia-950: color-mix(in oklab, var(--info) 32%, var(--ink));
+
   --radius: 0.625rem;
-  --sidebar: oklch(0.945 0.010 95);
-  --sidebar-foreground: oklch(0.34 0.025 55);
-  --sidebar-primary: oklch(0.62 0.145 48);
-  --sidebar-primary-foreground: oklch(0.98 0.005 95);
-  --sidebar-accent: oklch(0.91 0.022 85);
-  --sidebar-accent-foreground: oklch(0.48 0.12 48);
-  --sidebar-border: oklch(0.86 0.014 95);
-  --sidebar-ring: oklch(0.62 0.145 48);
+
+  /* Alias des anciens noms (shadcn) encore cités par quelques feuilles et composants. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --muted: var(--sunken);
+  --muted-foreground: var(--mute);
+  --border: var(--line);
+  --primary: var(--accent-strong);
+  --primary-foreground: var(--accent-ink);
+  --ring: var(--accent);
 }
 
-/* Dark — charcoal chaud, cartes relevées, orange clair (pas de violet) */
 .dark {
-  --background: oklch(0.18 0.015 55);
-  --foreground: oklch(0.96 0.01 70);
-  --card: oklch(0.22 0.018 55);
-  --card-foreground: oklch(0.96 0.01 70);
-  --popover: oklch(0.22 0.018 55);
-  --popover-foreground: oklch(0.96 0.01 70);
-  --primary: oklch(0.75 0.17 50);
-  --primary-foreground: oklch(0.18 0.02 55);
-  --secondary: oklch(0.28 0.02 55);
-  --secondary-foreground: oklch(0.94 0.01 70);
-  --muted: oklch(0.28 0.02 55);
-  --muted-foreground: oklch(0.72 0.02 70);
-  --accent: oklch(0.30 0.04 50);
-  --accent-foreground: oklch(0.85 0.12 55);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.97 0.01 25);
-  --border: oklch(0.32 0.02 55);
-  --input: oklch(0.32 0.02 55);
-  --ring: oklch(0.75 0.17 50);
-  --chart-1: oklch(0.75 0.17 50);
-  --chart-2: oklch(0.70 0.12 70);
-  --chart-3: oklch(0.65 0.14 40);
-  --chart-4: oklch(0.80 0.1 80);
-  --chart-5: oklch(0.60 0.15 45);
-  --sidebar: oklch(0.20 0.016 55);
-  --sidebar-foreground: oklch(0.96 0.01 70);
-  --sidebar-primary: oklch(0.75 0.17 50);
-  --sidebar-primary-foreground: oklch(0.18 0.02 55);
-  --sidebar-accent: oklch(0.30 0.04 50);
-  --sidebar-accent-foreground: oklch(0.85 0.12 55);
-  --sidebar-border: oklch(0.32 0.02 55);
-  --sidebar-ring: oklch(0.75 0.17 50);
+  color-scheme: dark;
+  --paper: #11100e;
+  --panel: #191815;
+  --sunken: #22201c;
+  --ink: #f0eee7;
+  --mute: #aaa69a;
+  --faint: #7c786c;
+  --line: #34312b;
+  --hair: #282621;
+  --accent: #fb7c2e;
+  --accent-strong: #fb7c2e;
+  --accent-ink: #1a0f08;
+  --accent-soft: #382012;
+  --ok: #52c486;
+  --warn: #e4a83a;
+  --bad: #f2766a;
+  --info: #76a6ee;
+  --scrim: 0 0 0;
+
+  --n-50: #1c1a17;
+  --n-100: #22201c;
+  --n-200: #34312b;
+  --n-300: #46433b;
+  --n-400: #7c786c;
+  --n-500: #a29e91;
+  --n-600: #b6b2a6;
+  --n-700: #cfcbc0;
+  --n-800: #e6e3da;
+  --n-900: #f0eee7;
+  --n-950: #fbfaf6;
 }
 
 @theme inline {
-  --font-sans: 'Geist', 'Geist Fallback';
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-serif-ui), Georgia, serif;
+  --font-mono: var(--font-mono-ui), ui-monospace, SFMono-Regular, monospace;
+
+  /* Noms sémantiques de la console (identiques à Entry : paper, panel, ink, line…) */
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-hair: var(--hair);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
+
+  /* Noms shadcn, branchés sur les mêmes jetons : les composants existants prennent la nouvelle identité. */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent-strong);
+  --color-primary-foreground: var(--accent-ink);
+  --color-secondary: var(--sunken);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--sunken);
+  --color-muted-foreground: var(--mute);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-orange-50: #f3eee8;
-  --color-orange-100: #ebe3d8;
-  --color-orange-500: #e08a3c;
-  --color-orange-600: #d4782a;
-  --color-orange-700: #b86120;
+  --color-accent-foreground: var(--accent-ink);
+  --color-destructive: var(--bad);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --color-chart-1: var(--accent);
+  --color-chart-2: var(--info);
+  --color-chart-3: var(--ok);
+  --color-chart-4: var(--warn);
+  --color-chart-5: var(--faint);
+
+  /* Anciennes teintes neutres : même échelle, qui bascule en sombre. */
+  --color-gray-50: var(--n-50);
+  --color-gray-100: var(--n-100);
+  --color-gray-200: var(--n-200);
+  --color-gray-300: var(--n-300);
+  --color-gray-400: var(--n-400);
+  --color-gray-500: var(--n-500);
+  --color-gray-600: var(--n-600);
+  --color-gray-700: var(--n-700);
+  --color-gray-800: var(--n-800);
+  --color-gray-900: var(--n-900);
+  --color-gray-950: var(--n-950);
+  --color-slate-50: var(--n-50);
+  --color-slate-100: var(--n-100);
+  --color-slate-200: var(--n-200);
+  --color-slate-300: var(--n-300);
+  --color-slate-400: var(--n-400);
+  --color-slate-500: var(--n-500);
+  --color-slate-600: var(--n-600);
+  --color-slate-700: var(--n-700);
+  --color-slate-800: var(--n-800);
+  --color-slate-900: var(--n-900);
+  --color-zinc-50: var(--n-50);
+  --color-zinc-100: var(--n-100);
+  --color-zinc-200: var(--n-200);
+  --color-zinc-300: var(--n-300);
+  --color-zinc-400: var(--n-400);
+  --color-zinc-500: var(--n-500);
+  --color-zinc-600: var(--n-600);
+  --color-zinc-700: var(--n-700);
+  --color-zinc-800: var(--n-800);
+  --color-zinc-900: var(--n-900);
+  --color-neutral-50: var(--n-50);
+  --color-neutral-100: var(--n-100);
+  --color-neutral-200: var(--n-200);
+  --color-neutral-300: var(--n-300);
+  --color-neutral-400: var(--n-400);
+  --color-neutral-500: var(--n-500);
+  --color-neutral-600: var(--n-600);
+  --color-neutral-700: var(--n-700);
+  --color-neutral-800: var(--n-800);
+  --color-neutral-900: var(--n-900);
+  --color-stone-50: var(--n-50);
+  --color-stone-100: var(--n-100);
+  --color-stone-200: var(--n-200);
+  --color-stone-300: var(--n-300);
+  --color-stone-400: var(--n-400);
+  --color-stone-500: var(--n-500);
+  --color-stone-600: var(--n-600);
+  --color-stone-700: var(--n-700);
+  --color-stone-800: var(--n-800);
+  --color-stone-900: var(--n-900);
+
+  /* Orange TiiBnTick : 600 et au-delà tiennent le contraste AA en texte (les anciens 600 étaient trop clairs). */
+  --color-orange-50: #fff7ed;
+  --color-orange-100: #ffedd5;
+  --color-orange-200: #fed7aa;
+  --color-orange-300: #fdba74;
+  --color-orange-400: #fb923c;
+  --color-orange-500: #ea580c;
+  --color-orange-600: #c2410c;
+  --color-orange-700: #9a3412;
+  --color-orange-800: #7c2d12;
+  --color-orange-900: #5f220d;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
-  html.dark {
-    color-scheme: dark;
-  }
-
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--line);
+    outline-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
     touch-action: pan-x pan-y;
-    /* Légère texture visuelle : moins “plat / écran fluorescent” */
-    background-image:
-      radial-gradient(ellipse 120% 80% at 50% -20%, oklch(0.94 0.02 85 / 0.55), transparent 55%),
-      radial-gradient(ellipse 80% 50% at 100% 100%, oklch(0.92 0.015 140 / 0.25), transparent 45%);
-    background-attachment: fixed;
-  }
-  .dark body {
-    background-image:
-      radial-gradient(ellipse 120% 80% at 50% -20%, oklch(0.24 0.03 55 / 0.4), transparent 55%),
-      radial-gradient(ellipse 80% 50% at 100% 100%, oklch(0.20 0.025 50 / 0.35), transparent 45%);
   }
   button,
-  [role="button"],
+  [role='button'],
   a,
   input,
   select,
@@ -160,234 +415,121 @@
   label {
     touch-action: manipulation;
   }
-
-  /* Transitions fluides après le premier paint (évite FOUC) */
-  html.theme-ready body,
-  html.theme-ready body *:not([data-no-theme-transition]) {
-    transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color;
-    transition-duration: 200ms;
-    transition-timing-function: ease;
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 999px;
+    border: 3px solid var(--paper);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
   }
 }
 
-/* ─── TiiBnTick Design System ─── */
-
-.tiibtick {
-  /* ── Colors — alignés sur la marque orange TiiBnTick (#e67e22) ── */
-  --tt-bg: var(--background);
-  --tt-surface: var(--card);
-  --tt-surface-bright: var(--card);
-  --tt-surface-container-lowest: var(--card);
-  --tt-surface-container-low: var(--muted);
-  --tt-surface-container: var(--muted);
-  --tt-surface-container-high: color-mix(in oklch, var(--primary) 12%, var(--muted));
-  --tt-surface-container-highest: color-mix(in oklch, var(--primary) 20%, var(--muted));
-  --tt-surface-dim: var(--muted);
-  --tt-surface-gray: var(--muted);
-  --tt-on-background: var(--foreground);
-  --tt-on-surface: var(--foreground);
-  --tt-on-surface-variant: var(--muted-foreground);
-  --tt-primary: #e67e22;
-  --tt-on-primary: #ffffff;
-  --tt-primary-container: #d35400;
-  --tt-primary-fixed: color-mix(in oklch, var(--primary) 15%, var(--card));
-  --tt-on-primary-fixed: var(--foreground);
-  --tt-on-primary-fixed-variant: var(--primary);
-  --tt-inverse-primary: #fdba74;
-  --tt-outline: var(--border);
-  --tt-outline-variant: var(--border);
-  --tt-border-subtle: var(--border);
-  --tt-success-green: #10B981;
-  --tt-inverse-surface: var(--foreground);
-  --tt-inverse-on-surface: var(--background);
-  --tt-surface-variant: color-mix(in oklch, var(--primary) 10%, var(--card));
-  color-scheme: inherit;
-
-  /* ── Font ── */
-  font-family: var(--font-hanken), 'Hanken Grotesk', sans-serif;
-
-  /* ── Border Radius (TiiBnTick: tiny radii) ── */
-  --tt-radius: 0.125rem;     /* 2px */
-  --tt-radius-lg: 0.25rem;   /* 4px */
-  --tt-radius-xl: 0.5rem;    /* 8px */
-  --tt-radius-full: 0.75rem; /* 12px */
-
-  /* ── Spacing ── */
-  --tt-gutter: 24px;
-  --tt-container: 1280px;
-  --tt-margin-m: 16px;
-  --tt-margin-d: 40px;
+/* Pendant le changement de thème, aucune transition : sinon tout le document s'anime à la fois. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
 }
 
-/* ── Typography Scale ── */
-.tiibtick .tt-headline-xl  { font-size: 48px; line-height: 56px; font-weight: 800; letter-spacing: -0.02em; }
-.tiibtick .tt-headline-lg  { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; }
-.tiibtick .tt-headline-md  { font-size: 24px; line-height: 32px; font-weight: 600; }
-.tiibtick .tt-body-lg      { font-size: 18px; line-height: 28px; font-weight: 400; }
-.tiibtick .tt-body-md      { font-size: 16px; line-height: 24px; font-weight: 400; }
-.tiibtick .tt-label-bold   { font-size: 14px; line-height: 20px; font-weight: 700; }
-.tiibtick .tt-label-sm     { font-size: 12px; line-height: 16px; font-weight: 500; }
-
-/* ── Sidebar ── */
-.tiibtick .tt-sidebar-link {
-  transition: all 0.2s ease;
-  border-right: 4px solid transparent;
-  font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+/* ───────────── Mouvement ───────────── */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.tiibtick .tt-sidebar-link:hover {
-  background-color: var(--tt-surface-container);
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-.tiibtick .tt-sidebar-link.active {
-  background-color: var(--tt-primary-fixed);
-  color: var(--tt-on-primary-fixed-variant);
-  border-right: 4px solid var(--tt-on-primary-fixed-variant);
-  font-weight: 700;
+@keyframes pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes slide-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes travel {
+  from { left: 0; }
+  to { left: calc(100% - 26px); }
 }
 
-/* ── Content Card ── */
-.tiibtick .tt-content-card {
-  border: 1px solid var(--tt-border-subtle);
-  transition: box-shadow 0.2s ease;
+/* Entrée en douceur : chaque bloc monte de quelques pixels, l'un après l'autre (--i). */
+.rise {
+  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
-.tiibtick .tt-content-card:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+.fade { animation: fade 0.25s ease both; }
+.pop { animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.slide-in { animation: slide-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.skeleton {
+  background: linear-gradient(90deg, var(--hair) 25%, var(--sunken) 50%, var(--hair) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 6px;
 }
 
-/* ── Glass Nav ── */
-.tiibtick .tt-glass-nav {
-  background: color-mix(in oklch, var(--background) 80%, transparent);
-  backdrop-filter: blur(12px);
+/* Chiffres tabulaires pour les montants et les compteurs. */
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Attente longue : un colis parcourt une route en pointillés. */
+.route-wait { position: relative; height: 26px; }
+.route-wait::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 12px;
+  border-top: 2px dashed var(--line);
+}
+.route-wait-parcel {
+  position: absolute;
+  top: 0;
+  display: flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+  animation: travel 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
-/* ── Checkbox override ── */
-.tiibtick input[type="checkbox"] {
-  border-radius: var(--tt-radius);
-  border-color: var(--tt-outline);
-  accent-color: var(--tt-primary);
+/* Message d'attente d'une navigation : n'apparaît que si la page charge encore après 5 secondes. */
+@keyframes slow-reveal {
+  to { opacity: 1; visibility: visible; }
 }
-.tiibtick input[type="checkbox"]:checked {
-  background-color: var(--tt-primary);
-  border-color: var(--tt-primary);
-}
-
-/* ── Parcel type cards ── */
-.tiibtick .tt-parcel-card {
-  transition: all 0.2s ease;
-}
-.tiibtick .tt-parcel-card:hover {
-  border-color: var(--tt-primary) !important;
+.slow-note {
+  opacity: 0;
+  visibility: hidden;
+  animation: slow-reveal 0.3s ease 5s forwards;
 }
 
-/* ── Input fields ── */
-.tiibtick input[type="time"],
-.tiibtick input[type="number"],
-.tiibtick input[type="text"] {
-  font-family: 'Hanken Grotesk', sans-serif;
-}
-.tiibtick input[type="time"]:focus,
-.tiibtick input[type="number"]:focus,
-.tiibtick input[type="text"]:focus {
-  border-color: var(--tt-primary) !important;
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tt-primary) 30%, transparent);
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { animation: marquee 38s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+  .rise, .fade, .pop, .slide-in, .skeleton { animation: none; }
+  .route-wait-parcel { animation: none; left: calc(50% - 13px); }
+  .slow-note { animation-duration: 0.01s; }
+  html { scroll-behavior: auto; }
 }
 
-/* ── Switch override ── */
-.tiibtick [data-slot="switch"] {
-  height: 1.5rem !important;
-  width: 2.75rem !important;
-  border-radius: 9999px !important;
-}
-.tiibtick [data-slot="switch"][data-state="checked"] {
-  background-color: var(--tt-primary) !important;
-}
-.tiibtick [data-slot="switch-thumb"] {
-  width: 1.25rem !important;
-  height: 1.25rem !important;
-}
-
-/* ─────────────────────────────────────────────────────
-   TiiBnTick Global Orange Harmonization
-   Applies to ALL pages (expedition, inscription, landing)
-   ───────────────────────────────────────────────────── */
-
-/* Soft orange accents (less neon) */
-:root {
-  --tbt-orange: #d4782a;
-  --tbt-orange-light: #e08a3c;
-  --tbt-orange-dark: #b86120;
-  --tbt-orange-50: #f3eee8;
-  --tbt-orange-100: #ebe3d8;
-}
-
-/* Focus rings use orange universally */
-*:focus-visible {
-  outline-color: var(--tbt-orange) !important;
-}
-
-/* Primary buttons: orange */
-.btn-primary,
-[class*="bg-orange-500"],
-[class*="bg-orange-600"] {
-  transition: filter 0.15s ease, transform 0.1s ease;
-}
-
-/* Input focus borders: orange */
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--tbt-orange) !important;
-  box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 25%, transparent) !important;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--muted);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--tbt-orange);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--tbt-orange-dark);
-}
-
-/* Dark overrides for orange tint surfaces used as “soft highlight” */
-.dark .bg-orange-50 {
-  background-color: color-mix(in oklch, var(--primary) 12%, var(--card));
-}
-.dark .bg-orange-100 {
-  background-color: color-mix(in oklch, var(--primary) 18%, var(--card));
-}
-.dark .hover\:bg-orange-50:hover {
-  background-color: color-mix(in oklch, var(--primary) 14%, var(--card));
-}
-.dark .text-gray-900,
-.dark .text-gray-800 {
-  color: var(--foreground);
-}
-.dark .text-gray-700,
-.dark .text-gray-600,
-.dark .text-gray-500 {
-  color: var(--muted-foreground);
-}
-.dark .border-gray-100,
-.dark .border-gray-200 {
-  border-color: var(--border);
-}
-.dark .bg-gray-50,
-.dark .bg-gray-100 {
-  background-color: var(--muted);
-}
-.dark .hover\:bg-gray-50:hover,
-.dark .hover\:bg-gray-100:hover {
-  background-color: var(--muted);
-}
+/* Cartes Leaflet : la feuille de style n'est chargée que par les écrans qui affichent une carte. */

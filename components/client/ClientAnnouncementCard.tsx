@@ -1,0 +1,61 @@
+'use client'
+
+import { motion } from 'framer-motion'
+
+import { AnnouncementState, CourierBadge, Metrics, ModeTag, RouteLine, formatAmount, isQuoteAnnouncement, placeLabel } from '@/components/console/parts'
+import { HandoverCodesCard } from '@/components/client/HandoverCodesCard'
+import { EASE } from '@/components/motion/primitives'
+import { Button } from '@/components/ui/button'
+import { useT } from '@/context/I18nContext'
+import type { AnnouncementResponseDTO } from '@/services/announcementService'
+
+/** Une annonce du client : état, trajet, chiffres, livreur assigné, codes de remise et actions. */
+export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, onPublish }: {
+  a: AnnouncementResponseDTO
+  userId?: string
+  index: number
+  onDetails: () => void
+  onDelete: () => void
+  onPublish: () => void
+}) {
+  const t = useT()
+  const quote = isQuoteAnnouncement(a)
+  const assigned = a.status === 'ASSIGNED'
+  const published = a.status === 'PUBLISHED'
+  return (
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
+      transition={{ duration: 0.45, delay: Math.min(index, 8) * 0.05, ease: EASE }}
+      whileHover={{ y: -3 }}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-panel p-5 transition-[border-color,box-shadow] duration-300 hover:border-accent/40 hover:shadow-[0_16px_40px_-26px_color-mix(in_oklab,var(--accent)_60%,transparent)]"
+    >
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate font-serif text-[22px] leading-tight text-ink">{a.title || t('freelancer.annonce_freelancer')}</h3>
+          <p className="mt-1 truncate font-mono text-[11px] text-faint">{a.id}</p>
+        </div>
+        <AnnouncementState status={a.status} />
+      </header>
+      <div><ModeTag quote={quote} /></div>
+      <RouteLine from={placeLabel(a.pickupAddress)} to={placeLabel(a.deliveryAddress)} />
+      <Metrics
+        distance={a.distance}
+        duration={a.duration}
+        amount={a.amount != null && a.amount > 0 ? t('freelancer.fcfa', { value: formatAmount(a.amount) }) : undefined}
+        amountLabel={a.amount != null && a.amount > 0 ? undefined : quote ? t('user.en_attente_d_offres') : undefined}
+      />
+      {assigned && a.assignedDeliveryPersonFirstName && (
+        <CourierBadge first={a.assignedDeliveryPersonFirstName} last={a.assignedDeliveryPersonLastName} phone={a.assignedDeliveryPersonPhone} />
+      )}
+      {assigned && <HandoverCodesCard announcementId={a.id} userId={userId} />}
+      <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        <Button size="sm" variant="outline" className="flex-1" onClick={onDetails}>{t('user.voir_details')}</Button>
+        {!published && !assigned && <Button size="sm" className="flex-1" onClick={onPublish}>{t('user.publier')}</Button>}
+        {!assigned && <Button size="sm" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={onDelete}>{t('user.supprimer')}</Button>}
+      </div>
+    </motion.article>
+  )
+}

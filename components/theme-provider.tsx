@@ -1,57 +1,23 @@
 'use client'
 
-import * as React from 'react'
-import {
-  ThemeProvider as NextThemesProvider,
-  type ThemeProviderProps,
-} from 'next-themes'
+import { ThemeProvider as NextThemesProvider, type ThemeProviderProps, useTheme } from 'next-themes'
 import { useEffect } from 'react'
-import { useTheme } from 'next-themes'
 
+/** Garde le cookie `theme` à jour : le serveur pose la bonne classe dès le premier affichage (pas de flash). */
 function CookieSync() {
   const { resolvedTheme } = useTheme()
-
   useEffect(() => {
-    try {
-      if (typeof document !== 'undefined' && resolvedTheme) {
-        document.cookie = `theme=${resolvedTheme}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`
-      }
-    } catch {
-      // ignore
-    }
+    if (!resolvedTheme) return
+    document.cookie = `theme=${resolvedTheme}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`
   }, [resolvedTheme])
-
-  return null
-}
-
-function ThemeReady() {
-  useEffect(() => {
-    const root = document.documentElement
-    // Allow one paint without transitions, then enable smooth theme switches
-    const id = requestAnimationFrame(() => {
-      root.classList.add('theme-ready')
-    })
-    return () => {
-      cancelAnimationFrame(id)
-      root.classList.remove('theme-ready')
-    }
-  }, [])
-
   return null
 }
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  const defaults: Partial<ThemeProviderProps> = {
-    attribute: 'class',
-    enableSystem: true,
-    defaultTheme: 'system',
-    disableTransitionOnChange: false,
-  }
-
   return (
-    <NextThemesProvider {...defaults} {...props}>
+    // `disableTransitionOnChange` : le changement de thème est instantané, sans animer tout le document.
+    <NextThemesProvider attribute="class" enableSystem defaultTheme="system" disableTransitionOnChange {...props}>
       <CookieSync />
-      <ThemeReady />
       {children}
     </NextThemesProvider>
   )

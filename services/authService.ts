@@ -1,4 +1,6 @@
-import type { AuthSession, LoginContextOption } from '@/lib/auth-mapper'
+import { translate } from '@/lib/i18n/global'
+import type { AuthSession, LoginContextOption, MfaChallenge, ProfileInfo } from '@/lib/auth-mapper'
+import { AuthHttpError } from '@/lib/session-refresh'
 
 const BFF = '/api/auth'
 
@@ -18,15 +20,27 @@ async function bffPost<T>(path: string, body: unknown): Promise<T> {
   }
 
   if (!res.ok) {
-    throw new Error(data?.message || `Erreur auth (${res.status})`)
+    throw new AuthHttpError(data?.message || translate('services.authservice.erreur_auth', { status: res.status }), res.status)
   }
   return data as T
 }
 
-export type { AuthSession, LoginContextOption }
+export type { AuthSession, LoginContextOption, MfaChallenge }
+
+/** Session ouverte (profil métier rattaché côté serveur). */
+export type SessionResult = {
+  needsContextSelection?: false
+  needsMfa?: false
+  session: AuthSession
+  /** Aucun profil TiiBnTick (client/livreur) n'existe encore pour ce compte. */
+  profileMissing?: boolean
+  /** La lecture/création du profil a échoué (le compte reste connecté). */
+  profileWarning?: string
+}
 
 export type LoginResult =
-  | { needsContextSelection: false; session: AuthSession }
+  | SessionResult
+  | MfaChallenge
   | {
       needsContextSelection: true
       selectionToken: string
@@ -34,41 +48,9 @@ export type LoginResult =
       contexts: LoginContextOption[]
     }
 
-export type RegisterPayload = {
-  role: 'client' | 'freelancer'
-  firstName: string
-  lastName: string
-  email: string
-  password: string
-  phone?: string
-  username?: string
-  /** Continuation after multi-context signup UI */
-  signUpSelectionToken?: string
-  contextId?: string
-  tenantId?: string
-  organizationId?: string
+export function isMfaChallenge(r: unknown): r is MfaChallenge {
+  return !!r && (r as MfaChallenge).needsMfa === true
 }
-
-export type RegisterResult =
-  | {
-      needsSignUpContextSelection: true
-      selectionToken: string
-      expiresInSeconds?: number
-      contexts: LoginContextOption[]
-    }
-  | {
-      needsLoginContextSelection: true
-      accountCreated: true
-      selectionToken: string
-      contexts: LoginContextOption[]
-    }
-  | {
-      needsContextSelection?: false
-      session: AuthSession
-      profileWarning?: string
-      kernelSignUp?: unknown
-      accountCreated?: boolean
-    }
 
 /** Discover + auto-select si un seul contexte */
 export const login = async (email: string, password: string): Promise<LoginResult> => {
@@ -87,29 +69,52 @@ export const selectContext = async (payload: {
   selectionToken: string
   contextId: string
   organizationId?: string
-}): Promise<AuthSession> => {
-  return bffPost<AuthSession>('/select-context', payload)
+  /** Inscription : rôle voulu + création du profil après connexion. */
+  role?: 'client' | 'freelancer'
+  createProfile?: boolean
+}): Promise<SessionResult | MfaChallenge> => {
+  return bffPost<SessionResult | MfaChallenge>('/select-context', payload)
 }
 
-export const refreshSession = async (refreshToken: string) => {
+/** Valide le code MFA reçu (par email) pour terminer la connexion. */
+export const confirmMfa = async (payload: {
+  mfaToken: string
+  code: string
+  role?: 'client' | 'freelancer'
+  createProfile?: boolean
+}): Promise<SessionResult> => {
+  return bffPost<SessionResult>('/mfa-confirm', payload)
+}
+
+export type ForgotPasswordResult =
+  | { sent: true }
+  | {
+      needsContextSelection: true
+      selectionToken: string
+      contexts: { contextId: string; label: string }[]
+    }
+
+/** Étapes 1-2 : l'email part directement, sauf si plusieurs comptes correspondent (choix requis). */
+export const forgotPassword = async (email: string): Promise<ForgotPasswordResult> => {
+  return bffPost<ForgotPasswordResult>('/forgot-password', { principal: email })
+}
+
+/** Étape 2 après choix du compte quand plusieurs correspondent. */
+export const issuePasswordReset = async (selectionToken: string, contextId: string): Promise<void> => {
+  await bffPost<{ sent: boolean }>('/password-reset-issue', { selectionToken, contextId })
+}
+
+export const resetPassword = async (resetToken: string, newPassword: string): Promise<void> => {
+  await bffPost<{ reset: boolean }>('/reset-password', { resetToken, newPassword })
+}
+
+/** `via: 'sso'` : session ouverte par Yowyob One ID, à renouveler auprès du Kernel avec l'application cliente de ce front. */
+export const refreshSession = async (refreshToken: string, via?: 'sso') => {
   return bffPost<{
     accessToken: string
     refreshToken?: string
     expiresInSeconds?: number
-  }>('/refresh', { refreshToken })
-}
-
-/** Inscription bout-en-bout (Kernel sign-up + login + profil Core) */
-export const register = async (payload: RegisterPayload): Promise<RegisterResult> => {
-  return bffPost<RegisterResult>('/register', payload)
-}
-
-export const discoverSignUpContexts = async (organizationCode?: string) => {
-  return bffPost<{
-    selectionToken: string
-    expiresInSeconds?: number
-    contexts: LoginContextOption[]
-  }>('/discover-sign-up-contexts', organizationCode ? { organizationCode } : {})
+  }>('/refresh', { refreshToken, via })
 }
 
 /** Étape 6 : créer profil client / freelancer sur Core */
@@ -117,6 +122,8 @@ export const ensureBusinessProfile = async (payload: {
   role: 'client' | 'freelancer'
   accessToken: string
   tenantId?: string
+  /** Langue choisie avant la création (fr | en) ; à défaut, la langue déjà choisie par le visiteur. */
+  preferredLanguage?: string
 }) => {
   return bffPost<{
     clientId?: string
@@ -128,3 +135,14 @@ export const ensureBusinessProfile = async (payload: {
 
 /** @deprecated use AuthSession — kept for gradual migration */
 export type AuthResponse = AuthSession
+
+/** Relit les profils métier du compte (Core `/me`) avec note et ancienneté réelles. */
+export async function fetchProfilesInfo(accessToken: string): Promise<ProfileInfo[]> {
+  const res = await fetch(`${BFF}/profiles`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    cache: 'no-store',
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.message || translate('services.authservice.lecture_des_profils_impossible', { status: res.status }))
+  return Array.isArray(data?.profiles) ? (data.profiles as ProfileInfo[]) : []
+}

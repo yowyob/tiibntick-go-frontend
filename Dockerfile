@@ -1,7 +1,7 @@
 FROM node:20-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-ARG NEXT_PUBLIC_API_URL=https://tiibntick-go.yowyob.com/go-api
+ARG NEXT_PUBLIC_API_URL=https://tiibntick-core-dev.yowyob.com
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 COPY package.json package-lock.json* ./
 RUN npm install --no-audit --no-fund
@@ -9,7 +9,7 @@ COPY . .
 RUN npm run build
 FROM node:20-alpine AS runtime
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 COPY --from=build /app/package.json /app/package-lock.json* ./
 COPY --from=build /app/node_modules ./node_modules

@@ -1,0 +1,12 @@
+include:
+  - project: 'stsafack/yowyob-deploy-agent'
+    ref: main
+    file: '/ci/modele-service.yml'
+
+variables:
+  SERVICE: tnt-go-front
+  DOSSIER_DEV: /home/gi/tnt-go-front
+  CONTENEUR: tnt-go-front
+  SERVICE_COMPOSE: tnt-go-front
+  COMPOSE: docker-compose.prod.yml
+  SONDE_DEV: https://tiigo-dev.yowyob.com/

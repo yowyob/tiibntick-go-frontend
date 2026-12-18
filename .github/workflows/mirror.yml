@@ -31,7 +31,12 @@ jobs:
           git config user.email "mirror@yowyob.local"
           git remote add upstream "${UPSTREAM/https:\/\/github.com\//https://x-access-token:${MIRROR_PUSH_TOKEN}@github.com/}"
           git fetch --quiet upstream "$UPSTREAM_BRANCH"
+          # Resync PROPRE : sans ce retrait prealable, un checkout n efface jamais
+          # les fichiers que la mere a supprimes. Le miroir accumulait du code
+          # mort qui cassait le build (imports de paquets non declares).
+          git rm -r -q --ignore-unmatch . ':!.github' ':!docker-compose.prod.yml' ':!Dockerfile' ':!.gitlab-ci.yml' || true
           git checkout upstream/"$UPSTREAM_BRANCH" -- . ':!.github' ':!docker-compose.prod.yml' ':!Dockerfile' ':!.gitlab-ci.yml'
+          git add -A
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "mirror: sync https://github.com/tiibntick-org/TiiBnTick-Go-Freelance-Frontend.git@$UPSTREAM_BRANCH"
           git push "https://x-access-token:${MIRROR_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main

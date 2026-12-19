@@ -159,7 +159,8 @@ export const deleteAnnouncement = async (id: string): Promise<void> => {
 }
 
 export interface AnnouncementCreationPayload {
-  clientId: string
+  /** Laisser vide : le Core prend l'utilisateur du jeton. L'identifiant de profil client est refusé (403). */
+  clientId?: string
   title: string
   description?: string
   recipientFirstName: string

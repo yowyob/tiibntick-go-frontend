@@ -121,8 +121,9 @@ describe('envoi — mode Freelancer (devis)', () => {
     const r = await submitParcel(draft('freelancer'), ctx)
     expect(r).toMatchObject({ mode: 'freelancer', announcementId: 'A-1', trackingCode: 'TNT-4821' })
     const post = seen.find((s) => s.method === 'POST' && s.url === '/api/announcements')!
+    expect(post.body).not.toHaveProperty('clientId')
     expect(post.body).toMatchObject({
-      clientId: 'C-1', pricingMode: 'QUOTE_REQUEST', title: 'Envoi de Ordinateur', paymentMethod: 'cash', requiredVehicleType: 'MOTORBIKE',
+      pricingMode: 'QUOTE_REQUEST', title: 'Envoi de Ordinateur', paymentMethod: 'cash', requiredVehicleType: 'MOTORBIKE',
       recipientPhone: '+237699000111', shipperPhone: '+237677123456', distance: 12.4, duration: 32,
     })
     expect(post.body.pickupAddress).toEqual({ type: 'PRIMARY', address: { street: 'Rue 1', city: 'Yaoundé', region: 'Centre', country: 'Cameroun', coordinates: { latitude: 3.87, longitude: 11.52 } } })

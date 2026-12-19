@@ -82,8 +82,8 @@ export async function submitParcel(draft: SendDraft, ctx: { clientId?: string; r
     return { mode: 'go', needId: need.id, announcementId, trackingCode, price }
   }
 
+  // Pas de clientId : le Core prend l'utilisateur du jeton ; l'identifiant de profil client, lui, est refusé (« An announcement can only be published for yourself »).
   const payload: AnnouncementCreationPayload = {
-    clientId: ctx.clientId,
     title: ctx.title,
     description: ctx.description,
     recipientFirstName: recipient.firstName,

@@ -18,6 +18,11 @@ export function errorText(err: unknown, fallback = ''): string {
   if (typeof data === 'string' && data.trim() && !data.trim().startsWith('<')) return data.trim().slice(0, 300)
   if (data && typeof data === 'object') {
     const d = data as Record<string, unknown>
+    // Enveloppe d'erreur du Core (`ApiResponse.error`) : { status, error: { code, message } }. C'est la forme des refus de
+    // permission (« Access denied: permission 'announcement:create' is required. ») : sans cette lecture, l'écran n'affichait
+    // que « Request failed with status code 403 » et la cause réelle restait invisible.
+    const nested = d.error && typeof d.error === 'object' ? (d.error as Record<string, unknown>) : null
+    if (nested && typeof nested.message === 'string' && nested.message.trim()) return nested.message.trim()
     for (const key of ['message', 'detail', 'error_description', 'error', 'title']) {
       const v = d[key]
       if (typeof v === 'string' && v.trim()) {

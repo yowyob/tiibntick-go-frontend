@@ -107,7 +107,7 @@ export function ReviewStep({
         </div>
       </Panel>
 
-      <RelayDestinationPicker value={draft.relayId} onChange={(relayId) => onChange({ relayId })} />
+      <RelayDestinationPicker value={draft.relayId} onChange={(relayId) => onChange({ relayId })} near={draft.recipient.place} />
 
       <fieldset className="space-y-2">
         <legend className="text-[13px] font-medium text-ink">{tr('send.payment.title')}</legend>

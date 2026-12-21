@@ -36,7 +36,7 @@ export function FreelancerDashboard() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { toast } = useToast()
-  const { user, logout, profiles } = useAuth() as any
+  const { user, logout, switchAccount, profiles } = useAuth() as any
   const [activeTab, setActiveTab] = useState('accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
@@ -198,6 +198,7 @@ export function FreelancerDashboard() {
       profile={{ name: freelancerInfo.displayName, role: tr('shell.role_driver'), rating: freelancerInfo.rating }}
       actorId={user?.actorId}
       onLogout={logout}
+      onSwitchAccount={user?.via === 'sso' ? switchAccount : undefined}
     >
       <div className="mx-auto max-w-7xl space-y-6">
         <FreelancerStatusBanner />

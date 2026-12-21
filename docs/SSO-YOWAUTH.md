@@ -49,6 +49,19 @@ passerelle du Core (client « plateforme » `go_freelancer-…`), que le Kernel 
 
 Les appels métier au Core ne changent pas : `Authorization: Bearer <jeton>`.
 
+## Changer de compte (2026-12-21)
+
+Bouton « Changer de compte » à côté de « Déconnexion » (menu latéral du `AppShell` et carte profil), visible pour une session
+ouverte par SSO seulement.
+
+1. `AuthContext.switchAccount()` révoque la session de ce compte au Kernel (meilleur effort, 3 s au plus) et efface la session locale ;
+2. puis le navigateur va sur `/api/auth/sso/start?prompt=login` : un parcours neuf (PKCE, `state`) dont le portail redemande la
+   connexion et **propose les comptes déjà utilisés sur l'appareil** ;
+3. contrairement à « Déconnexion », la session du portail n'est **pas** fermée : c'est ce qui permet de retrouver ses autres comptes.
+
+Aucune adresse n'est écrite dans le dépôt : le portail vient de `YOWAUTH_URL` (même configuration que la connexion). Hors SSO
+(ancien formulaire), le bouton n'apparaît pas.
+
 ## Variables d'environnement (serveur uniquement, jamais `NEXT_PUBLIC_*`)
 
 | Variable | Rôle |

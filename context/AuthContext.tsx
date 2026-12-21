@@ -28,6 +28,8 @@ interface AuthContextType {
   loading: boolean
   login: (userData: User) => void
   logout: () => void
+  /** Quitte ce compte et rouvre Yowyob One ID sur le choix des comptes (sans fermer la session du portail). */
+  switchAccount: () => void
   refreshUser: () => Promise<void>
   refreshAccessToken: () => Promise<string | null>
   /** Profils TiiBnTick du compte (client et/ou livreur). */
@@ -173,6 +175,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     })
   }, [router, user?.token, user?.refreshToken, user?.via])
+
+  /**
+   * « Changer de compte » : révoque la session de ce compte au Kernel (meilleur effort), efface la session locale, puis
+   * renvoie vers Yowyob One ID avec `prompt=login` : le portail redemande la connexion et propose les comptes déjà
+   * utilisés sur cet appareil. Contrairement à la déconnexion, la session du portail n'est PAS fermée (c'est ce qui
+   * permet de retrouver ses autres comptes). Hors SSO, il n'y a pas de portail : c'est une simple déconnexion.
+   */
+  const switchAccount = useCallback(() => {
+    if (user?.via !== 'sso') {
+      logout()
+      return
+    }
+    const revocation = serverLogout(user.token, user.refreshToken, user.via).catch(() => undefined)
+    const bounded = Promise.race([revocation, new Promise<void>((r) => setTimeout(r, 3000))])
+    setUser(null)
+    clearPersisted()
+    void bounded.then(() => {
+      window.location.href = '/api/auth/sso/start?prompt=login'
+    })
+  }, [logout, user?.token, user?.refreshToken, user?.via])
 
   /**
    * Renouvelle le jeton d'accès avec le refreshToken.
@@ -365,6 +387,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         loading,
         login,
         logout,
+        switchAccount,
         refreshUser,
         refreshAccessToken,
         profiles: user ? sessionProfiles(user) : [],
@@ -385,6 +408,7 @@ export const useAuth = () => {
       loading: false,
       login: () => {},
       logout: () => {},
+      switchAccount: () => {},
       refreshUser: async () => {},
       refreshAccessToken: async () => null,
       profiles: [],

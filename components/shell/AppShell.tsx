@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { LogOut, Menu, Send, Star, X, type LucideIcon } from 'lucide-react'
+import { LogOut, Menu, Send, Star, Users, X, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 
@@ -30,6 +30,8 @@ type Props = {
   profile: { name: string; role: string; rating?: string }
   actorId?: string
   onLogout: () => void
+  /** Présent seulement pour une session ouverte par SSO : « Changer de compte » (One ID). */
+  onSwitchAccount?: () => void
   /** Bouton principal « Envoyer un colis » (espace client). */
   sendParcel?: boolean
   children: ReactNode
@@ -82,7 +84,7 @@ function ProfileCard({ profile }: { profile: Props['profile'] }) {
  * Coque des espaces connectés : barre du haut, menu latéral (bureau), tiroir (mobile) et barre du bas (mobile).
  * Les entrées de menu sont décrites par données ; la page garde la main sur l'onglet actif.
  */
-export function AppShell({ groups, active, onSelect, dock, profile, actorId, onLogout, sendParcel, children }: Props) {
+export function AppShell({ groups, active, onSelect, dock, profile, actorId, onLogout, onSwitchAccount, sendParcel, children }: Props) {
   const tr = useT()
   const [drawer, setDrawer] = useState(false)
   const all = groups.flatMap((g) => g.items)
@@ -97,10 +99,18 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
   }, [])
 
   const logout = (
-    <Button type="button" variant="ghost" className="w-full justify-start text-bad hover:bg-bad/10 hover:text-bad" onClick={onLogout}>
-      <LogOut />
-      {tr('shell.logout')}
-    </Button>
+    <div className="space-y-1">
+      {onSwitchAccount && (
+        <Button type="button" variant="ghost" className="w-full justify-start" onClick={onSwitchAccount}>
+          <Users />
+          {tr('shell.switch_account')}
+        </Button>
+      )}
+      <Button type="button" variant="ghost" className="w-full justify-start text-bad hover:bg-bad/10 hover:text-bad" onClick={onLogout}>
+        <LogOut />
+        {tr('shell.logout')}
+      </Button>
+    </div>
   )
 
   return (

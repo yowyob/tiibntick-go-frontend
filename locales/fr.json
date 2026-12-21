@@ -1658,6 +1658,8 @@
     "landing.footer.text": "TiiBnTick Go met en relation des clients et des livreurs pour envoyer des colis.",
     "landing.footer.legal": "Informations légales",
     "shell.logout": "Déconnexion",
+    "shell.switch_account": "Changer de compte",
+    "map.basemap_unavailable": "Fond de carte indisponible pour le moment : les repères et le trajet restent affichés.",
     "shell.open_menu": "Ouvrir le menu",
     "shell.menu": "Menu",
     "shell.nav": "Navigation de l'espace",

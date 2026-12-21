@@ -1,4 +1,5 @@
 import apiClient from '@/lib/axios'
+import { nearbyRelays } from '@/services/maps'
 
 /**
  * Points relais ouverts au dépôt (Core gofp) : approuvés, actifs, avec leur capacité libre.
@@ -16,6 +17,8 @@ export interface RelayChoice {
   longitude?: number
   parcelCapacity?: number
   freePlaces?: number
+  /** Distance à vol d'oiseau depuis la position donnée (liste « proches » seulement). */
+  distanceKm?: number
 }
 
 const num = (v: unknown): number | undefined => (v == null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v))
@@ -36,6 +39,25 @@ export function toRelayChoice(d: any): RelayChoice {
 
 /** Un relais plein ne peut plus recevoir de colis (la capacité inconnue ne bloque pas). */
 export const hasRoom = (r: RelayChoice): boolean => r.freePlaces == null || r.freePlaces > 0
+
+/**
+ * Relais ouverts au dépôt, du plus proche au plus éloigné d'une position (D-227) ; sans position, ou si aucun relais
+ * n'est dans le rayon, la liste complète comme avant.
+ */
+export async function listRelayChoicesNear(near?: { latitude?: number; longitude?: number }, radiusKm = 25): Promise<RelayChoice[]> {
+  if (near && Number.isFinite(near.latitude) && Number.isFinite(near.longitude)) {
+    try {
+      const found = await nearbyRelays(near.latitude as number, near.longitude as number, radiusKm, 20)
+      const close = found
+        .map((n) => ({ ...toRelayChoice(n.relayPoint), distanceKm: n.distanceKm }))
+        .filter((r) => r.id && r.name)
+      if (close.length > 0) return close
+    } catch {
+      /* route absente (Core plus ancien) ou refus : la liste complète répond */
+    }
+  }
+  return listRelayChoices()
+}
 
 export async function listRelayChoices(): Promise<RelayChoice[]> {
   const res = await apiClient.get('/api/v1/gofp/relay-point-profiles/active-approved')

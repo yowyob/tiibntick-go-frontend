@@ -5,18 +5,19 @@ import { useEffect, useState } from 'react'
 
 import { Field, NativeSelect } from '@/components/ui/field'
 import { useT } from '@/context/I18nContext'
-import { type RelayChoice, hasRoom, listRelayChoices } from '@/services/relayDirectoryService'
+import { type RelayChoice, hasRoom, listRelayChoicesNear } from '@/services/relayDirectoryService'
 
 /** Choix facultatif d'un point relais comme destination du colis (le livreur l'y dépose). Rien n'est affiché sans relais. */
-export function RelayDestinationPicker({ value, onChange }: { value?: string; onChange: (id: string | undefined) => void }) {
+/** `near` : la position du destinataire ; les relais sont alors proposés du plus proche au plus éloigné, avec la distance. */
+export function RelayDestinationPicker({ value, onChange, near }: { value?: string; onChange: (id: string | undefined) => void; near?: { latitude?: number; longitude?: number } }) {
   const t = useT()
   const [relays, setRelays] = useState<RelayChoice[]>([])
 
   useEffect(() => {
     let cancelled = false
-    listRelayChoices().then((r) => { if (!cancelled) setRelays(r) }).catch(() => { if (!cancelled) setRelays([]) })
+    listRelayChoicesNear(near).then((r) => { if (!cancelled) setRelays(r) }).catch(() => { if (!cancelled) setRelays([]) })
     return () => { cancelled = true }
-  }, [])
+  }, [near?.latitude, near?.longitude])
 
   if (relays.length === 0) return null
   return (
@@ -25,7 +26,7 @@ export function RelayDestinationPicker({ value, onChange }: { value?: string; on
         <option value="">{t('client.relaypicker.none')}</option>
         {relays.map((r) => (
           <option key={r.id} value={r.id} disabled={!hasRoom(r)}>
-            {r.name}{r.address ? ` — ${r.address}` : ''}{hasRoom(r) ? '' : ` (${t('client.relaypicker.full')})`}
+            {r.name}{r.address ? ` — ${r.address}` : ''}{r.distanceKm != null ? ` · ${r.distanceKm < 1 ? `${Math.round(r.distanceKm * 1000)} m` : `${r.distanceKm.toFixed(1)} km`}` : ''}{hasRoom(r) ? '' : ` (${t('client.relaypicker.full')})`}
           </option>
         ))}
       </NativeSelect>

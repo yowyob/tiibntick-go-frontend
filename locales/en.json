@@ -1658,6 +1658,8 @@
     "landing.footer.text": "TiiBnTick Go connects customers and couriers to send parcels.",
     "landing.footer.legal": "Legal",
     "shell.logout": "Sign out",
+    "shell.switch_account": "Switch account",
+    "map.basemap_unavailable": "Base map unavailable for now: markers and route are still shown.",
     "shell.open_menu": "Open menu",
     "shell.menu": "Menu",
     "shell.nav": "Space navigation",

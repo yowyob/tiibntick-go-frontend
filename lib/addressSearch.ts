@@ -44,6 +44,31 @@ export function toSuggestion(raw: unknown): AddressSuggestion | null {
   }
 }
 
+/**
+ * A place suggested by Yowyob Location & Maps (via the Core) as an address suggestion. The platform gives a label and a
+ * position, not a structured address: the label is the street line and the city the form already knows is kept.
+ */
+export function fromPlace(p: { label?: string; ref?: string; lat?: number | null; lon?: number | null; address?: string }, city = ''): AddressSuggestion | null {
+  const label = str(p?.label).trim()
+  if (!label) return null
+  return {
+    id: `maas:${str(p.ref) || label}`,
+    street: label,
+    city: str(city),
+    district: '',
+    country: '',
+    latitude: num(p.lat),
+    longitude: num(p.lon),
+  }
+}
+
+/** Saved addresses first (they know the district and the city), then places from the map platform, without doubles. */
+export function mergeSuggestions(local: AddressSuggestion[], places: AddressSuggestion[], max = 8): AddressSuggestion[] {
+  const seen = new Set(local.map((s) => s.street.trim().toLowerCase()))
+  const extra = places.filter((s) => !seen.has(s.street.trim().toLowerCase()))
+  return [...local, ...extra].slice(0, max)
+}
+
 export function normalizeAddressSearch(body: unknown): AddressSuggestion[] {
   const seen = new Set<string>()
   const out: AddressSuggestion[] = []

@@ -24,9 +24,10 @@ import { useAuth } from '@/context/AuthContext';
 import { applyLiveTrackingEvent, startLiveTracking } from '@/lib/liveTracking';
 import { isTrackingFinal } from '@/lib/deliveryStatus';
 import { DeliveryProofsGallery } from '@/components/freelancer/DeliveryProofsGallery';
+import { getRoute } from '@/services/routing';
 
 // ── Dynamic map import (SSR-safe) ─────────────────────────────────────────────
-const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
+const MapView = dynamic(() => import('@/components/MapView'), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full bg-gradient-to-br from-orange-50 to-orange-100 animate-pulse flex items-center justify-center">
@@ -98,18 +99,15 @@ const TIMELINE: { key: DeliveryStatus; label: string; sub: string }[] = lazyValu
 });
 
 
-// ── OSRM route fetcher ────────────────────────────────────────────────────────
-async function fetchOsrmRoute(from: { lat?: number; lng?: number }, to: { lat?: number; lng?: number }) {
+// ── Itinéraire (Core → Yowyob Location & Maps) ───────────────────────────────
+async function fetchRoute(from: { lat?: number; lng?: number }, to: { lat?: number; lng?: number }) {
   if (!from.lat || !from.lng || !to.lat || !to.lng) return null;
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('OSRM error');
-    const data = await res.json();
+    const data = await getRoute(from.lat, from.lng, to.lat, to.lng, 'driving');
     if (data.routes?.[0]?.geometry) {
       return { type: 'Feature' as const, geometry: data.routes[0].geometry, properties: {} };
     }
-  } catch { /* fallback — MapLeaflet draw straight line */ }
+  } catch { /* repli — la carte trace une ligne droite */ }
   return null;
 }
 
@@ -137,10 +135,10 @@ export default function SuiviLivraisonPage() {
       setError(null);
       const data = await getAnnouncementTracking(deliveryId);
       setDelivery(data);
-      // Load OSRM route after we have coordinates
+      // Load route after we have coordinates
       if (data.from.lat && data.to.lat) {
         setRouteLoading(true);
-        const r = await fetchOsrmRoute(data.from, data.to);
+        const r = await fetchRoute(data.from, data.to);
         setRoute(r);
         setRouteLoading(false);
       }
@@ -275,7 +273,7 @@ export default function SuiviLivraisonPage() {
           className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
           <div className="h-64 md:h-80">
             {!routeLoading ? (
-              <MapLeaflet center={mapCenter} zoom={13} markers={markers} route={route} className="h-full" />
+              <MapView center={mapCenter} zoom={13} markers={markers} route={route} className="h-full" />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-orange-50 to-orange-100 animate-pulse flex items-center justify-center">
                 <div className="flex flex-col items-center gap-2 text-orange-400">

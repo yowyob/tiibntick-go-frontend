@@ -48,7 +48,7 @@ export function GoLanding() {
   const t = useT()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user, logout, profiles } = useAuth()
+  const { user, logout, switchAccount, profiles } = useAuth()
   const [activeTab, setActiveTab] = useState('accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
@@ -285,6 +285,7 @@ export function GoLanding() {
         profile={{ name: `${clientInfo.lastName} ${clientInfo.firstName}`.trim(), role: t('admin.client'), rating: clientInfo.rating }}
         actorId={user?.actorId}
         onLogout={logout}
+      onSwitchAccount={user?.via === 'sso' ? switchAccount : undefined}
         sendParcel
       >
         <div key={activeTab} className="rise">

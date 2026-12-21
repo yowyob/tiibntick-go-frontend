@@ -25,7 +25,7 @@ const FR_WORDS = /\b(le|la|les|des|du|une|vous|votre|vos|pour|avec|sans|erreur|i
 // Labels with no accent ("Camion", "Nom manquant") that the French heuristics cannot recognise: taken by position.
 const LABEL_KEYS = new Set(['title', 'description', 'label', 'message', 'text', 'placeholder', 'hint', 'tagline', 'badge', 'emptyLabel', 'subtitle', 'heading', 'caption', 'tooltip'])
 const KEEP = new Set(['TiiBnTick', 'Mobile Money', 'Orange Money', 'Admin', 'Dashboard', 'Standard', 'Notification', 'Point', 'Freelancer', 'Scooter', 'Moto', 'Menu', 'Client', 'Support', 'SLA', 'PDF', 'CSV', 'Documents', 'Destination', 'Active', 'Inactive', 'Continuer'])
-const SKIP_CTX_FILES = /RecipientInfoStep|SenderInfoStep|lib\/server|app\/layout|MapLeaflet|geocoding|routing\.ts/
+const SKIP_CTX_FILES = /RecipientInfoStep|SenderInfoStep|lib\/server|app\/layout|MapView|geocoding|routing\.ts/
 function ctxLabel(node, text, rel) {
   if (SKIP_CTX_FILES.test(rel) || KEEP.has(text) || !/^[A-ZÀ-Ý]/.test(text) || text.length < 3 || /^[A-Z0-9_ ]+$/.test(text)) return false
   const p = node.parent

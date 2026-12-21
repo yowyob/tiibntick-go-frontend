@@ -15,7 +15,7 @@ import { Tag } from '@/components/ui/status'
 import { useT } from '@/context/I18nContext'
 import { errorText } from '@/lib/client/errors'
 
-const MapLeaflet = dynamic(() => import('@/components/MapLeaflet'), {
+const MapView = dynamic(() => import('@/components/MapView'), {
   ssr: false,
   loading: () => <div className="skeleton h-full w-full" aria-hidden />,
 })
@@ -99,7 +99,7 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
             <RouteLine from={placeLabel(a.pickupAddress)} to={placeLabel(a.deliveryAddress)} />
             <div className="relative z-0 h-64 overflow-hidden rounded-xl border border-line bg-sunken">
               {hasMap ? (
-                <MapLeaflet
+                <MapView
                   center={[(a.pickupAddress.latitude + a.deliveryAddress.latitude) / 2, (a.pickupAddress.longitude + a.deliveryAddress.longitude) / 2]}
                   zoom={11}
                   markers={[

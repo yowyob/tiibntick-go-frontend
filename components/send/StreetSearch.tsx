@@ -5,8 +5,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { useT } from '@/context/I18nContext'
-import { normalizeAddressSearch, type AddressSuggestion } from '@/lib/addressSearch'
+import { fromPlace, mergeSuggestions, normalizeAddressSearch, type AddressSuggestion } from '@/lib/addressSearch'
 import apiClient from '@/lib/axios'
+import { autocompletePlaces } from '@/services/maps'
 import { cn } from '@/lib/utils'
 
 /**
@@ -45,9 +46,19 @@ export function StreetSearch({
       setFailed(false)
       try {
         const url = `/api/addresses/search?query=${encodeURIComponent(value.trim())}${city ? `&city=${encodeURIComponent(city)}` : ''}`
-        const res = await apiClient.get(url, { headers: { Accept: 'application/json' } })
+        // Adresses déjà connues du Core ET lieux de Yowyob Location & Maps : l'une des deux sources peut échouer
+        // (permission, quota, panne) sans empêcher l'autre de répondre.
+        const [saved, places] = await Promise.allSettled([
+          apiClient.get(url, { headers: { Accept: 'application/json' } }),
+          autocompletePlaces(value),
+        ])
         if (mine !== seq.current) return
-        setItems(normalizeAddressSearch(res.data).slice(0, 8))
+        if (saved.status === 'rejected' && places.status === 'rejected') throw saved.reason
+        const local = saved.status === 'fulfilled' ? normalizeAddressSearch(saved.value.data) : []
+        const placed = places.status === 'fulfilled'
+          ? places.value.map((p) => fromPlace(p, city)).filter((s): s is AddressSuggestion => s !== null)
+          : []
+        setItems(mergeSuggestions(local, placed))
         setOpen(true)
         setActive(-1)
       } catch {

@@ -215,6 +215,14 @@ describe('SSO : organisation et agence', () => {
     expect([...bad.searchParams.keys()]).not.toEqual(expect.arrayContaining(['prompt', 'organization_id', 'agency_id']))
   })
 
+  it('« changer de compte » : prompt=login est transmis au portail, qui redemande la connexion et montre les comptes connus', async () => {
+    const res = await start('?prompt=login')
+    const url = new URL(res.headers.get('location')!)
+    expect(url.searchParams.get('prompt')).toBe('login')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256') // un parcours complet : PKCE et state neufs
+    expect(cookieOf(res)).toContain('tnt_go_sso=')
+  })
+
   it('garde l’agence rendue par le Kernel dans la session', async () => {
     tokenResponse = { status: 200, body: { access_token: ACCESS, refresh_token: 'r-1', expires_in: 900, tenant_id: 'tenant-1', organization_id: 'org-1', agency_id: 'agency-1', user_id: 'u-1' } }
     const started = await start()

@@ -3,7 +3,7 @@
 import { useT } from '@/context/I18nContext'
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Camera, Edit, Globe, KeyRound, Loader2, LogOut, Mail, Phone, Save, Star, Trash2, User as UserIcon, X } from 'lucide-react'
+import { AlertTriangle, Camera, Edit, Globe, KeyRound, Loader2, LogOut, Mail, Phone, Save, Star, Trash2, User as UserIcon, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -32,7 +32,7 @@ export function ProfileCard({ role }: { role: 'client' | 'freelancer' }) {
   const { language, languages, setLanguage } = useI18n()
   const photo = useProfilePhoto()
   const fileInput = useRef<HTMLInputElement>(null)
-  const { user, login, logout, refreshUser } = useAuth()
+  const { user, login, logout, switchAccount, refreshUser } = useAuth()
   const { toast } = useToast()
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -245,6 +245,11 @@ export function ProfileCard({ role }: { role: 'client' | 'freelancer' }) {
           <Button variant="outline" className="w-full justify-start h-12" onClick={() => void refreshUser()}>
             <Loader2 className="w-5 h-5 mr-3" />{t('profile.profilecard.actualiser_depuis_le_core')}
           </Button>
+          {user?.via === 'sso' && (
+            <Button variant="outline" className="w-full justify-start h-12" onClick={switchAccount}>
+              <Users className="w-5 h-5 mr-3" />{t('shell.switch_account')}
+            </Button>
+          )}
           <Button variant="outline" className="w-full justify-start h-12" onClick={logout}>
             <LogOut className="w-5 h-5 mr-3" />{t('admin.deconnexion')}
           </Button>

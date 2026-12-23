@@ -229,7 +229,7 @@ export default function SuiviLivraisonPage() {
 
       {/* Header */}
       <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="w-full px-4 sm:px-6 xl:px-10 py-3 flex items-center gap-3">
           <button onClick={() => router.back()} className="w-9 h-9 rounded-xl bg-muted hover:bg-muted flex items-center justify-center transition-colors">
             <ArrowLeft className="w-4 h-4 text-muted-foreground" />
           </button>
@@ -245,11 +245,11 @@ export default function SuiviLivraisonPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-4 space-y-4">
+      <main className="grid flex-1 w-full items-start gap-4 px-4 py-4 sm:px-6 xl:grid-cols-2 xl:px-10">
 
         {/* Status badge */}
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-          className={`flex items-center gap-3 px-4 py-3 rounded-2xl border ${statusConf.bg}`}>
+          className={`xl:col-span-2 flex items-center gap-3 px-4 py-3 rounded-2xl border ${statusConf.bg}`}>
           <div className={`${statusConf.color} flex-shrink-0`}>{statusConf.icon}</div>
           <div className="flex-1">
             <p className={`font-bold text-sm ${statusConf.color}`}>{statusConf.label}</p>
@@ -270,7 +270,7 @@ export default function SuiviLivraisonPage() {
 
         {/* Map */}
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }}
-          className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
+          className="xl:col-span-2 bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
           <div className="h-64 md:h-80">
             {!routeLoading ? (
               <MapView center={mapCenter} zoom={13} markers={markers} route={route} className="h-full" />

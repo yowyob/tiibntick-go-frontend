@@ -22,7 +22,7 @@ export function DriverHome(props: {
   const { firstName, loading, available, activeCount, hasClientProfile, onNavigate } = props
 
   return (
-    <div className="max-w-5xl space-y-9">
+    <div className="w-full space-y-9">
       <PageHeader
         eyebrow={t('home.driverhome.espace_livreur')}
         title={<>{t('home.clienthome.bonjour')}{firstName ? `, ${firstName}` : ''}</>}

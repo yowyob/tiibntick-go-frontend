@@ -118,7 +118,7 @@ export function PoliciesPanel({ freelancerId }: { freelancerId?: string }) {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title={t('freelancer.policiespanel.politiques_freelancer')} description={t('freelancer.policiespanel.tarifs_disponibilites_et_colis_acceptes')} className="mb-2" />
 
       {loadError && (

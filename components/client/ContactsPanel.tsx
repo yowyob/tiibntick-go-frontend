@@ -87,7 +87,7 @@ export function ContactsPanel({ userId }: { userId?: string }) {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="w-full">
       <PageHeader
         title={t('user.contacts')}
         description={t('user.gerez_vos_destinataires_frequents')}
@@ -104,7 +104,7 @@ export function ContactsPanel({ userId }: { userId?: string }) {
           </EmptyState>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="grid items-start gap-2.5 xl:grid-cols-2 2xl:grid-cols-3">
           <AnimatePresence initial={false}>
             {contacts.map((c, i) => (
               <motion.li

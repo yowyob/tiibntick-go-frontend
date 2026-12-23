@@ -127,7 +127,7 @@ export function ProfileCard({ role }: { role: 'client' | 'freelancer' }) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <Card className="bg-primary text-white border-0 shadow-lg">
         <CardContent className="p-6 flex items-center gap-4">
           <div className="relative shrink-0">

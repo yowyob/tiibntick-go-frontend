@@ -280,7 +280,7 @@ describe('SSO : organisation et agence', () => {
     const { appLinks } = await import('@/lib/server/sso/apps')
     const links = Object.fromEntries(appLinks({ organizationId: ORG, agencyId: AGENCY, ssoSession: true }).map((a) => [a.id, a.href]))
     expect(links.stockman).toBe(`https://stockman.yowyob.com/api/auth/sso/start?organization_id=${ORG}&agency_id=${AGENCY}`)
-    expect(links.agency).toBe('https://tiibntick-agency.yowyob.com/')
+    expect(links.agency).toBe('https://tiiagency-dev.yowyob.com/')
     expect(links.account).toBe('https://auth.example/')
     expect(links.admin).toBeUndefined()
     expect(appLinks({ admin: true, ssoSession: true }).find((a) => a.id === 'admin')!.href).toBe('https://tiibntick.yowyob.com/api/auth/sso/start')

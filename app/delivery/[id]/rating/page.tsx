@@ -133,7 +133,7 @@ export default function NotationPage() {
 
       {/* Header */}
       <header className="bg-card border-b border-border sticky top-0 z-40 shadow-sm">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="w-full px-4 sm:px-6 xl:px-10 py-3 flex items-center gap-3">
           <button onClick={() => router.back()} className="w-9 h-9 rounded-xl bg-muted hover:bg-muted flex items-center justify-center transition-colors">
             <ArrowLeft className="w-4 h-4 text-muted-foreground" />
           </button>
@@ -157,7 +157,7 @@ export default function NotationPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-6">
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 py-6">
         <form onSubmit={handleSubmit} className="space-y-5">
 
           {/* Cible de la notation */}

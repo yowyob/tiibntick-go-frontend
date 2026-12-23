@@ -11,7 +11,7 @@ import { PlaceFields } from './PlaceFields'
 
 /** Une personne (expéditeur ou destinataire) : identité, téléphone, e-mail facultatif, adresse. */
 export function PartyForm({
-  value, onChange, errors, prefix, clientId, canPickContact,
+  value, onChange, errors, prefix, clientId, canPickContact, near,
 }: {
   value: PartyDraft
   onChange: (p: PartyDraft) => void
@@ -19,6 +19,8 @@ export function PartyForm({
   prefix: 'sender' | 'recipient'
   clientId?: string
   canPickContact?: boolean
+  /** Position de l'autre partie : un champ « rue » vide propose les lieux proches. */
+  near?: { lat: number; lon: number }
 }) {
   const tr = useT()
   const err = (k: string) => (errors[`${prefix}.${k}`] ? tr(`send.errors.${errors[`${prefix}.${k}`]}`) : undefined)
@@ -47,7 +49,7 @@ export function PartyForm({
           <Input type="email" inputMode="email" autoComplete={prefix === 'sender' ? 'email' : 'off'} value={value.email} onChange={(e) => set({ email: e.target.value })} />
         </Field>
       </div>
-      <PlaceFields place={value.place} onChange={(place) => set({ place })} errors={errors} prefix={`${prefix}.place`} />
+      <PlaceFields place={value.place} onChange={(place) => set({ place })} errors={errors} prefix={`${prefix}.place`} near={near} />
     </div>
   )
 }

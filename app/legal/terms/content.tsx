@@ -40,16 +40,16 @@ export default function CguContent() {
               <p>{t('legal.cgu.content.portail_public_permettant_la_creation')} <a href="https://tiibntick.yowyob.com/en" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_yowyob_com')}</a>.</p>
             </Section>
             <Section title={t('legal.cgu.content.2_2_tiibntick_go')}>
-              <p>{t('legal.cgu.content.place_de_marche_des_opportunites')} <a href="https://tiigo.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_go_yowyob_com')}</a>.</p>
+              <p>{t('legal.cgu.content.place_de_marche_des_opportunites')} <a href="https://tiigo-dev.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_go_yowyob_com')}</a>.</p>
             </Section>
             <Section title={t('legal.cgu.content.2_3_tiibntick_agency')}>
-              <p>{t('legal.cgu.content.tableau_de_bord_destine_aux')} <a href="https://tiibntick-agency.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_agency_yowyob_com')}</a>.</p>
+              <p>{t('legal.cgu.content.tableau_de_bord_destine_aux')} <a href="https://tiiagency-dev.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_agency_yowyob_com')}</a>.</p>
             </Section>
             <Section title={t('legal.cgu.content.2_4_tiibntick_market')}>
-              <p>{t('legal.cgu.content.module_de_commerce_et_de')} <a href="https://tiibntick-market.yowyob.com/en" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_market_yowyob_com')}</a>.</p>
+              <p>{t('legal.cgu.content.module_de_commerce_et_de')} <a href="https://tiimarket-dev.yowyob.com/en" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_market_yowyob_com')}</a>.</p>
             </Section>
             <Section title={t('legal.cgu.content.2_5_tiibntick_point')}>
-              <p>{t('legal.cgu.content.reseau_de_relais_depots_et')} <a href="https://tiipoint.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_point_yowyob_com')}</a>.</p>
+              <p>{t('legal.cgu.content.reseau_de_relais_depots_et')} <a href="https://tiipoint-dev.yowyob.com/" target="_blank" rel="noopener noreferrer" className="text-accent-strong hover:underline">{t('legal.cgu.content.tiibntick_point_yowyob_com')}</a>.</p>
             </Section>
           </div>
         </Card>

@@ -79,7 +79,7 @@ Valeurs :
 | Environnement | `YOWAUTH_REDIRECT_URI` | Fichier |
 |---|---|---|
 | Local | `http://localhost:3020/auth/callback` (`npm run dev` écoute sur le port 3020) | `.env.local` (non versionné) |
-| Production | `https://tiigo.yowyob.com/auth/callback` | `secrets-plateformes/env-serveur-tiibntick-go-freelance-frontend.env` (à transmettre au devops) |
+| Production | `https://tiigo-dev.yowyob.com/auth/callback` | `secrets-plateformes/env-serveur-tiibntick-go-freelance-frontend.env` (à transmettre au devops) |
 
 Portail et Kernel de **développement** (`auth-dev`, `kernel-core-dev`) : le Core en ligne vérifie les jetons de ce Kernel.
 
@@ -94,12 +94,12 @@ Authorization: Bearer <jeton d'un administrateur plateforme>
 X-Client-Id / X-Api-Key : ceux du portail d'administration
 Content-Type: application/json
 
-{ "redirectUris": [ <adresses déjà déclarées pour ce client>, "https://tiigo.yowyob.com/auth/callback" ] }
+{ "redirectUris": [ <adresses déjà déclarées pour ce client>, "https://tiigo-dev.yowyob.com/auth/callback" ] }
 ```
 
 - **`PUT` remplace la liste entière** : relire la liste actuelle du client avant d'ajouter la nouvelle, sinon les adresses
   des autres fronts qui partagent ce client (site vitrine, console d'administration) sont perdues.
-- Une adresse par environnement : `https://tiigo.yowyob.com/auth/callback` (production) et
+- Une adresse par environnement : `https://tiigo-dev.yowyob.com/auth/callback` (production) et
   `http://localhost:3020/auth/callback` (local, `http` toléré pour `localhost`).
 - Le client de production (`tibntick-backend`) et celui du développement local (`prod-platform-backend`) sont deux clients
   distincts : déclarer l'adresse correspondante sur chacun.

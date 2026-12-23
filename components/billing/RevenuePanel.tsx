@@ -44,7 +44,7 @@ export function RevenuePanel({ issuerId }: { issuerId?: string }) {
   if (!issuerId) return null
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={t('billing.revenuepanel.mes_revenus')} actions={<PeriodPicker value={period} onChange={setPeriod} />} className="mb-2" />
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}

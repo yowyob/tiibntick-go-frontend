@@ -142,7 +142,7 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
           <div className="border-t border-hair p-3">{logout}</div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 md:pb-8">
+        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 xl:px-10 md:pb-8">
           <span className="sr-only" role="status">{all.find((i) => i.id === active)?.label}</span>
           <TabPane id={active}>{children}</TabPane>
         </main>

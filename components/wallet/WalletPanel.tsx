@@ -111,7 +111,7 @@ export function WalletPanel() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <Card className="border-0 bg-primary text-white">
         <CardContent className="flex items-center justify-between p-6">
           <div>

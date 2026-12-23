@@ -71,7 +71,7 @@ export function DriverHistory({ freelancerId }: { freelancerId?: string }) {
   if (loading) return <SkeletonCards count={3} />
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <Card>
         <CardContent className="p-6 flex flex-col md:flex-row gap-4">
           <div className="flex-1">

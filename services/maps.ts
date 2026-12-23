@@ -43,6 +43,22 @@ export async function autocompletePlaces(prefix: string, near?: { lat: number; l
   return Array.isArray(data) ? data : []
 }
 
+/** Recherche complète (Entrée, repli de la saisie) : mêmes lieux que `autocompletePlaces`, avec filtres facultatifs. */
+export async function searchPlaces(query: string, near?: { lat: number; lon: number }, category?: string, radiusMeters?: number): Promise<PlaceSuggestion[]> {
+  const q = query.trim()
+  if (q.length < 2) return []
+  const { data } = await apiClient.get<PlaceSuggestion[]>(`${MAPS_BASE}/search`, {
+    params: { query: q, lat: near?.lat, lon: near?.lon, category, radiusMeters },
+  })
+  return Array.isArray(data) ? data : []
+}
+
+/** Lieux autour d'une position (1 km par défaut, 20 km au plus). */
+export async function nearbyPlaces(lat: number, lon: number, radiusMeters = 1000): Promise<PlaceSuggestion[]> {
+  const { data } = await apiClient.get<PlaceSuggestion[]>(`${MAPS_BASE}/nearby`, { params: { lat, lon, radiusMeters } })
+  return Array.isArray(data) ? data : []
+}
+
 export async function geocode(query: string): Promise<GeocodeMatch[]> {
   const { data } = await apiClient.get<GeocodeMatch[]>(`${MAPS_BASE}/geocode`, { params: { query: query.trim() } })
   return Array.isArray(data) ? data : []

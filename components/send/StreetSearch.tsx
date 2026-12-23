@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { useT } from '@/context/I18nContext'
 import { fromPlace, mergeSuggestions, normalizeAddressSearch, type AddressSuggestion } from '@/lib/addressSearch'
 import apiClient from '@/lib/axios'
-import { autocompletePlaces } from '@/services/maps'
+import { autocompletePlaces, nearbyPlaces, searchPlaces } from '@/services/maps'
 import { cn } from '@/lib/utils'
 
 /**
@@ -16,10 +16,12 @@ import { cn } from '@/lib/utils'
  * Combobox accessible : flèches, Entrée, Échap.
  */
 export function StreetSearch({
-  value, city, onType, onPick, id, 'aria-invalid': invalid, 'aria-describedby': describedBy,
+  value, city, near, onType, onPick, id, 'aria-invalid': invalid, 'aria-describedby': describedBy,
 }: {
   value: string
   city?: string
+  /** Position connue (par exemple celle de l'expéditeur) : un champ vide propose alors les lieux autour (places/nearby). */
+  near?: { lat: number; lon: number }
   onType: (text: string) => void
   onPick: (s: AddressSuggestion) => void
   id?: string
@@ -50,7 +52,8 @@ export function StreetSearch({
         // (permission, quota, panne) sans empêcher l'autre de répondre.
         const [saved, places] = await Promise.allSettled([
           apiClient.get(url, { headers: { Accept: 'application/json' } }),
-          autocompletePlaces(value),
+          // Propositions pendant la frappe (places/autocomplete) ; si elles ne donnent rien, recherche complète (places/search).
+          autocompletePlaces(value, near).then((p) => (p.length ? p : searchPlaces(value, near))),
         ])
         if (mine !== seq.current) return
         if (saved.status === 'rejected' && places.status === 'rejected') throw saved.reason
@@ -70,13 +73,46 @@ export function StreetSearch({
       }
     }, 350)
     return () => clearTimeout(timer)
-  }, [value, city])
+  }, [value, city, near?.lat, near?.lon])
 
   useEffect(() => {
     const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', away)
     return () => document.removeEventListener('mousedown', away)
   }, [])
+
+  /** Entrée sans choix : recherche complète tout de suite (places/search). */
+  const searchNow = async () => {
+    const mine = ++seq.current
+    setBusy(true)
+    setFailed(false)
+    try {
+      const found = (await searchPlaces(value, near)).map((p) => fromPlace(p, city)).filter((s): s is AddressSuggestion => s !== null)
+      if (mine !== seq.current) return
+      setItems(found.slice(0, 8))
+      setOpen(true)
+      setActive(-1)
+    } catch {
+      if (mine !== seq.current) return
+      setItems([])
+      setFailed(true)
+    } finally {
+      if (mine === seq.current) setBusy(false)
+    }
+  }
+
+  /** Champ vide qu'on active, position connue : lieux autour (places/nearby). */
+  const showNearby = async () => {
+    if (value.trim() || !near) return
+    const mine = ++seq.current
+    try {
+      const found = (await nearbyPlaces(near.lat, near.lon)).map((p) => fromPlace(p, city)).filter((s): s is AddressSuggestion => s !== null)
+      if (mine !== seq.current) return
+      setItems(found.slice(0, 8))
+      setOpen(found.length > 0)
+      setActive(-1)
+    } catch { /* facultatif : pas d'erreur affichée */ }
+  }
 
   const pick = (s: AddressSuggestion) => {
     typed.current = false
@@ -102,11 +138,13 @@ export function StreetSearch({
         value={value}
         placeholder={tr('send.place.street_placeholder')}
         onChange={(e) => { typed.current = true; onType(e.target.value) }}
+        onFocus={() => void showNearby()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setOpen(false)
           else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setOpen(true); setActive((a) => (a + 1) % items.length) }
           else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((a) => (a <= 0 ? items.length - 1 : a - 1)) }
           else if (e.key === 'Enter' && open && active >= 0) { e.preventDefault(); pick(items[active]) }
+          else if (e.key === 'Enter' && value.trim().length >= 3) { e.preventDefault(); void searchNow() }
         }}
       />
       {busy && <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-faint" aria-hidden />}

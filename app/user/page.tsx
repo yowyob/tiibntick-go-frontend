@@ -397,7 +397,7 @@ export function GoLanding() {
           {activeTab === 'contacts' && <ContactsPanel userId={user?.clientId || user?.id} />}
 
           {activeTab === 'parametres' && (
-            <div className="max-w-3xl">
+            <div className="w-full">
               <PageHeader title={t('freelancer.parametres')} description={t('console.settings_desc')} />
               <ProfileSwitchCard />
             </div>

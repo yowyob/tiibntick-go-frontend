@@ -9,7 +9,7 @@ import type { PlaceDraft } from '@/lib/send/model'
 import { StreetSearch } from './StreetSearch'
 
 /** Pays → région → ville, puis rue (avec propositions) et repère. `prefix` : nom du champ pour les erreurs. */
-export function PlaceFields({ place, onChange, errors, prefix }: { place: PlaceDraft; onChange: (p: PlaceDraft) => void; errors: FieldErrors; prefix: string }) {
+export function PlaceFields({ place, onChange, errors, prefix, near }: { place: PlaceDraft; onChange: (p: PlaceDraft) => void; errors: FieldErrors; prefix: string; near?: { lat: number; lon: number } }) {
   const tr = useT()
   const country = CENTRAL_AFRICA_COUNTRIES[place.country] ?? CENTRAL_AFRICA_COUNTRIES.cameroun
   const regions = Object.entries(country.regions)
@@ -57,6 +57,7 @@ export function PlaceFields({ place, onChange, errors, prefix }: { place: PlaceD
         <StreetSearch
           value={place.street}
           city={place.city}
+          near={Number.isFinite(place.latitude) && Number.isFinite(place.longitude) ? { lat: place.latitude as number, lon: place.longitude as number } : near}
           onType={(street) => onChange({ ...place, street, latitude: undefined, longitude: undefined })}
           onPick={(s) => {
             // La proposition peut venir d'une autre ville / région : on suit ce que le Core a trouvé.

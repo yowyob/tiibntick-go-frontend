@@ -74,11 +74,23 @@ axiosInstance.interceptors.response.use(
   },
 )
 
+/**
+ * Un 401 venu du service cartographique (« Service cartographique : CLIENT_CREDENTIALS_REQUIRED », jeton refusé par Yowyob
+ * Location & Maps) ne dit rien de la session TiiBnTick : la personne reste connectée, seule la carte est indisponible.
+ */
+export function isMapsRefusal(error: any): boolean {
+  const url = String(error?.config?.url || '')
+  if (!url.includes('/gofp/maps/')) return false
+  const body = error?.response?.data
+  const text = typeof body === 'string' ? body : JSON.stringify(body ?? '')
+  return /Service cartographique/i.test(text)
+}
+
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config as typeof error.config & { _retry?: boolean }
-    if (typeof window === 'undefined' || error.response?.status !== 401 || !original) {
+    if (typeof window === 'undefined' || error.response?.status !== 401 || !original || isMapsRefusal(error)) {
       return Promise.reject(error)
     }
 

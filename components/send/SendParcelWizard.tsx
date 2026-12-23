@@ -170,7 +170,7 @@ export function SendParcelWizard() {
   }
 
   // ───────────── Portes d'entrée ─────────────
-  if (authLoading || !ready) return <FocusShell width="max-w-3xl"><Loading><Skeleton className="h-72 w-full" /></Loading></FocusShell>
+  if (authLoading || !ready) return <FocusShell width="max-w-5xl"><Loading><Skeleton className="h-72 w-full" /></Loading></FocusShell>
   const loginHref = `/login?next=${encodeURIComponent(`/send-parcel${presetMode ? `?mode=${presetMode}` : ''}`)}`
   if (!user) {
     return (
@@ -243,7 +243,7 @@ export function SendParcelWizard() {
           </div>
         )}
         {step === 'sender' && <PartyForm prefix="sender" value={draft.sender} onChange={(sender) => change({ sender })} errors={shownErrors} />}
-        {step === 'recipient' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.clientId} canPickContact />}
+        {step === 'recipient' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.clientId} canPickContact near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />}
         {step === 'parcel' && <ParcelForm value={draft.parcel} onChange={(parcel) => change({ parcel })} errors={shownErrors} />}
         {step === 'review' && (
           <ReviewStep draft={draft} onChange={change} route={route} errors={shownErrors} onEdit={go} submitting={submitting} submitError={submitError} onSubmit={send} />

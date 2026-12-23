@@ -205,7 +205,7 @@ export function TemplatesPanel({ ownerId }: { ownerId?: string }) {
   if (!ownerId) return <p className="text-sm text-muted-foreground">{tr('billing.templatespanel.connectez_vous_pour_gerer_vos')}</p>
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title={tr('billing.templatespanel.modeles_tarifaires')} description={tr('billing.templatespanel.partez_d_un_modele_pret')} className="mb-2" />
 
       {error && (

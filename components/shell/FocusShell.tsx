@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { AppBar } from './AppBar'
 
 /** Page à contenu unique (assistant, suivi) : barre du haut, puis une colonne centrée. */
-export function FocusShell({ back, width = 'max-w-3xl', children, actions }: { back?: { href: string; label: string }; width?: string; children: ReactNode; actions?: ReactNode }) {
+export function FocusShell({ back, width = 'max-w-5xl', children, actions }: { back?: { href: string; label: string }; width?: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <div className="min-h-screen bg-paper">
       <AppBar back={back}>{actions}</AppBar>

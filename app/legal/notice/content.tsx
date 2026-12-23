@@ -44,10 +44,10 @@ export default function MentionsLegalesContent() {
               <tbody className="divide-y divide-gray-100">
                 {[
                   { name: 'TiiBnTick Link', url: 'https://tiibntick.yowyob.com/en', fn: t('legal.mentions_legales.fn_link') },
-                  { name: 'TiiBnTick Go', url: 'https://tiigo.yowyob.com/', fn: t('legal.mentions_legales.fn_go') },
-                  { name: 'TiiBnTick Agency', url: 'https://tiibntick-agency.yowyob.com/', fn: t('legal.mentions_legales.fn_agency') },
-                  { name: 'TiiBnTick Market', url: 'https://tiibntick-market.yowyob.com/en', fn: t('legal.mentions_legales.fn_market') },
-                  { name: 'TiiBnTick Point', url: 'https://tiipoint.yowyob.com/', fn: t('legal.mentions_legales.fn_point') },
+                  { name: 'TiiBnTick Go', url: 'https://tiigo-dev.yowyob.com/', fn: t('legal.mentions_legales.fn_go') },
+                  { name: 'TiiBnTick Agency', url: 'https://tiiagency-dev.yowyob.com/', fn: t('legal.mentions_legales.fn_agency') },
+                  { name: 'TiiBnTick Market', url: 'https://tiimarket-dev.yowyob.com/en', fn: t('legal.mentions_legales.fn_market') },
+                  { name: 'TiiBnTick Point', url: 'https://tiipoint-dev.yowyob.com/', fn: t('legal.mentions_legales.fn_point') },
                   { name: 'TiiBnTick Core', url: 'https://tiibntick-core.yowyob.com/', fn: t('legal.mentions_legales.fn_core') },
                   { name: 'API TiiBnTick', url: 'https://tiibntick-api.yowyob.com/', fn: t('legal.mentions_legales.fn_api') },
                 ].map((p) => (

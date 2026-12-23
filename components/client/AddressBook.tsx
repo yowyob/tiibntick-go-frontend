@@ -10,8 +10,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/ui/layout'
+import { StreetSearch } from '@/components/send/StreetSearch'
 
-type SavedAddress = { id: string; label: string; street: string; city: string; isDefault: boolean }
+type SavedAddress = { id: string; label: string; street: string; city: string; isDefault: boolean; latitude?: number; longitude?: number }
+type Draft = { label: string; street: string; city: string; latitude?: number; longitude?: number }
 
 /**
  * Carnet d'adresses du client (ex-onglet « Adresses » de /go).
@@ -23,7 +25,7 @@ export function AddressBook({ userKey }: { userKey: string }) {
   const [addresses, setAddresses] = useState<SavedAddress[]>([])
   const [loaded, setLoaded] = useState(false)
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ label: '', street: '', city: '' })
+  const [draft, setDraft] = useState<Draft>({ label: '', street: '', city: '' })
 
   useEffect(() => {
     try {
@@ -49,6 +51,7 @@ export function AddressBook({ userKey }: { userKey: string }) {
         street: draft.street.trim(),
         city: draft.city.trim(),
         isDefault: prev.length === 0,
+        ...(draft.latitude != null && draft.longitude != null ? { latitude: draft.latitude, longitude: draft.longitude } : {}),
       },
     ])
     setDraft({ label: '', street: '', city: '' })
@@ -63,7 +66,7 @@ export function AddressBook({ userKey }: { userKey: string }) {
     })
 
   return (
-    <div className="max-w-3xl">
+    <div className="w-full">
       <PageHeader
         title={t('client.addressbook.mes_adresses')}
         description={t('client.addressbook.vos_adresses_de_retrait_et')}
@@ -81,7 +84,7 @@ export function AddressBook({ userKey }: { userKey: string }) {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="grid items-start gap-3 xl:grid-cols-2 2xl:grid-cols-3">
           {addresses.map((a) => (
             <Card key={a.id} className="border border-border hover:shadow-md transition-shadow">
               <CardContent className="p-4 flex items-start gap-4">
@@ -120,7 +123,12 @@ export function AddressBook({ userKey }: { userKey: string }) {
             </div>
             <div className="space-y-1.5">
               <Label>{t('client.addressbook.rue_quartier_lieu_dit')}</Label>
-              <Input value={draft.street} onChange={(e) => setDraft({ ...draft, street: e.target.value })} />
+              <StreetSearch
+                value={draft.street}
+                city={draft.city}
+                onType={(street) => setDraft({ ...draft, street, latitude: undefined, longitude: undefined })}
+                onPick={(a) => setDraft({ ...draft, street: a.street || draft.street, city: a.city || draft.city, latitude: a.latitude, longitude: a.longitude })}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>{t('expedition.senderinfostep.ville')}</Label>

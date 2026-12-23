@@ -200,7 +200,7 @@ export function FreelancerDashboard() {
       onLogout={logout}
       onSwitchAccount={user?.via === 'sso' ? switchAccount : undefined}
     >
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <FreelancerStatusBanner />
         <div key={activeTab} className="rise">
           {(activeTab === 'accueil' || activeTab === 'annonces') && <VehicleCapacityBanner onFix={() => setActiveTab('profil')} />}
@@ -263,7 +263,7 @@ export function FreelancerDashboard() {
           )}
 
           {activeTab === 'parametres' && (
-            <div className="max-w-3xl">
+            <div className="w-full">
               <PageHeader title={t('freelancer.parametres')} description={t('console.settings_desc')} />
               <ProfileSwitchCard />
             </div>

@@ -1,3 +1,4 @@
+import { ServiceWorkerRegistration } from "@/components/shell/ServiceWorkerRegistration"
 import type { Metadata } from 'next'
 import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
@@ -27,12 +28,11 @@ export async function generateMetadata(): Promise<Metadata> {
   description: t('app.metadata_description'),
   icons: {
     icon: [
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/brand/favicon.ico', sizes: 'any' },
+      { url: '/brand/icon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/brand/icon-192.png', type: 'image/png', sizes: '192x192' },
     ],
-    apple: '/icon.svg',
+    apple: '/brand/icon-180.png',
   },
   }
 }
@@ -76,6 +76,7 @@ export default async function RootLayout({
                   <LanguagePrompt firstVisit={!languageChosen} />
                   {children}
                   <Toaster />
+                  <ServiceWorkerRegistration />
                   <SlowLoader />
                 </NotificationProvider>
               </ProfilePhotoProvider>

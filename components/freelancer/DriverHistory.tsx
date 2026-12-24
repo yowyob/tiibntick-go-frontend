@@ -1,5 +1,6 @@
 'use client'
 
+import { TrackLink } from '@/components/ui/track-link'
 import { translate } from '@/lib/i18n/global'
 import { CopyCode } from '@/components/ui/copy-code'
 import { useT } from '@/context/I18nContext'
@@ -115,7 +116,7 @@ export function DriverHistory({ freelancerId }: { freelancerId?: string }) {
                       <Badge variant="outline" className={done ? 'bg-green-100 text-green-700 border-green-300' : 'bg-red-100 text-red-700 border-red-300'}>
                         {done && <CheckCircle2 className="w-3 h-3 mr-1" />}{STATUS_LABEL[String(delivery.status)] ?? delivery.status}
                       </Badge>
-                      {delivery.trackingCode && <CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" />}
+                      {delivery.trackingCode && <span className="inline-flex flex-wrap items-center gap-2"><CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" /><TrackLink code={delivery.trackingCode} /></span>}
                     </div>
                     {date && <div className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarIcon className="w-3 h-3" />{new Date(date).toLocaleString('fr-FR')}</div>}
                     <div className="space-y-1 text-sm text-foreground/90">

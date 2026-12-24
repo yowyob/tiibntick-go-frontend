@@ -19,7 +19,7 @@ export function ContactPicker({ clientId, onPick }: { clientId?: string; onPick:
   const tr = useT()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const query = useQuery(() => (open && clientId ? listContacts(clientId) : Promise.resolve([] as ContactDTO[])), [open, clientId])
+  const query = useQuery(() => (open && clientId ? listContacts(clientId) : Promise.resolve([] as ContactDTO[])), [open, clientId], { key: open && clientId ? `contacts:${clientId}` : undefined })
   const list = query.data ?? []
   const shown = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean)

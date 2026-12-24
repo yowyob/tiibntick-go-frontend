@@ -1,19 +1,29 @@
 import { cn } from '@/lib/utils'
 
-/** Marque : un « tick » dans un carré arrondi + le nom. Une seule couleur d'accent (même dessin que la console Entry). */
+/**
+ * Marque TiiBnTick : le logo officiel (fond transparent, lisible en clair comme en sombre) à côté du nom.
+ * L'image est décorative (le nom écrit à côté la décrit) ; la hauteur suit `size`.
+ */
 export function BrandMark({ size = 28, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--ink)" />
-      <path d="M9.5 16.8 14 21.2 22.6 11.4" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element -- petite image statique, déjà aux bonnes dimensions
+    <img
+      src={size > 40 ? '/brand/tiibntick-logo-128h.png' : '/brand/tiibntick-logo-64h.png'}
+      alt=""
+      aria-hidden
+      height={size}
+      width={Math.round(size * 1.228)}
+      style={{ height: size, width: 'auto' }}
+      className={className}
+      draggable={false}
+    />
   )
 }
 
 export function Brand({ className, tag = 'Go' }: { className?: string; tag?: string }) {
   return (
     <span className={cn('flex items-center gap-2.5', className)}>
-      <BrandMark />
+      <BrandMark size={30} />
       <span className="leading-none">
         <span className="block text-[15px] font-semibold tracking-[-0.01em] text-ink">
           TiiBn<span className="text-accent-strong">Tick</span>

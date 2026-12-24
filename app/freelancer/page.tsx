@@ -1,4 +1,5 @@
 'use client'
+import { useUrlTab } from '@/hooks/useUrlTab'
 import { useT } from '@/context/I18nContext'
 import { ProfileSwitchCard } from '@/components/auth/ProfileSwitchCard'
 import { DriverHome } from '@/components/home/DriverHome'
@@ -37,7 +38,7 @@ export function FreelancerDashboard() {
   const searchParams = useSearchParams()
   const { toast } = useToast()
   const { user, logout, switchAccount, profiles } = useAuth() as any
-  const [activeTab, setActiveTab] = useState('accueil')
+  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'annonces', 'livraisons', 'historique', 'politiques', 'tarifs', 'factures', 'portefeuille', 'support', 'profil', 'parametres'], 'accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
     trackingCode: searchParams.get('trackingCode') || undefined,
@@ -45,10 +46,6 @@ export function FreelancerDashboard() {
     platform: (searchParams.get('platform') as 'GO' | 'FREELANCER' | null) || undefined,
     respondentId: searchParams.get('respondentId') || undefined,
   }
-
-  useEffect(() => {
-    if (searchParams.get('tab') === 'support') setActiveTab('support')
-  }, [searchParams])
 
   const freelancerInfo = {
     firstName: user?.firstName || '',
@@ -195,7 +192,7 @@ export function FreelancerDashboard() {
       active={activeTab}
       onSelect={setActiveTab}
       dock={['accueil', 'livraisons', 'annonces', 'profil']}
-      profile={{ name: freelancerInfo.displayName, role: tr('shell.role_driver'), rating: freelancerInfo.rating }}
+      profile={{ name: freelancerInfo.displayName, role: tr('shell.role_driver'), rating: freelancerInfo.rating, email: user?.email }}
       actorId={user?.actorId}
       onLogout={logout}
       onSwitchAccount={user?.via === 'sso' ? switchAccount : undefined}

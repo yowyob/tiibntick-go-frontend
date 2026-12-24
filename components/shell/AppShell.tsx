@@ -6,10 +6,10 @@ import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 
 import LanguageSwitcher from '@/components/LanguageSwitcher'
+import { ProfileMenu } from '@/components/shell/ProfileMenu'
 import { AppLauncher } from '@/components/shell/AppLauncher'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import UserAvatar from '@/components/profile/UserAvatar'
-import { ThemeToggle } from '@/components/theme-toggle'
 import { Brand } from '@/components/ui/brand'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -27,7 +27,10 @@ type Props = {
   onSelect: (id: string) => void
   /** Éléments du bas de l'écran sur mobile (4 au plus). */
   dock: string[]
-  profile: { name: string; role: string; rating?: string }
+  profile: { name: string; role: string; rating?: string; email?: string }
+  /** Onglets ouverts par « Mon profil » et « Paramètres » du menu du compte. */
+  profileTab?: string
+  settingsTab?: string
   actorId?: string
   onLogout: () => void
   /** Présent seulement pour une session ouverte par SSO : « Changer de compte » (One ID). */
@@ -84,7 +87,7 @@ function ProfileCard({ profile }: { profile: Props['profile'] }) {
  * Coque des espaces connectés : barre du haut, menu latéral (bureau), tiroir (mobile) et barre du bas (mobile).
  * Les entrées de menu sont décrites par données ; la page garde la main sur l'onglet actif.
  */
-export function AppShell({ groups, active, onSelect, dock, profile, actorId, onLogout, onSwitchAccount, sendParcel, children }: Props) {
+export function AppShell({ groups, active, onSelect, dock, profile, actorId, onLogout, onSwitchAccount, sendParcel, profileTab = 'profil', settingsTab = 'parametres', children }: Props) {
   const tr = useT()
   const [drawer, setDrawer] = useState(false)
   const all = groups.flatMap((g) => g.items)
@@ -129,8 +132,7 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
             )}
             <AppLauncher />
             <NotificationBell recipientIds={[actorId]} />
-            <span className="hidden sm:inline-flex"><LanguageSwitcher /></span>
-            <ThemeToggle />
+            <ProfileMenu name={profile.name} email={profile.email} space={profile.role} onProfile={() => onSelect(profileTab)} onSettings={() => onSelect(settingsTab)} onSwitchAccount={onSwitchAccount} onLogout={onLogout} />
           </div>
         </div>
       </header>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TiiBnTick — hors ligne</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f8f9fa; color: #202124; }
+    main { max-width: 26rem; padding: 2rem; text-align: center; }
+    img { height: 56px; width: auto; }
+    button { margin-top: 1rem; padding: .6rem 1.4rem; border: 0; border-radius: 999px; background: #f29200; color: #202124; font-weight: 600; font-size: .95rem; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #26348b; outline-offset: 2px; }
+    p { color: #5f6368; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/brand/tiibntick-logo-128h.png" alt="TiiBnTick">
+    <h1 data-fr="Vous êtes hors ligne" data-en="You are offline">Vous êtes hors ligne</h1>
+    <p data-fr="L'application ne peut pas s'ouvrir sans réseau la première fois. Reconnectez-vous : vos données seront retrouvées." data-en="The app cannot open without a network the first time. Reconnect: your data will be there.">L'application ne peut pas s'ouvrir sans réseau la première fois. Reconnectez-vous : vos données seront retrouvées.</p>
+    <button type="button" onclick="location.reload()" data-fr="Réessayer" data-en="Try again">Réessayer</button>
+  </main>
+  <script>
+    if ((navigator.language || "fr").toLowerCase().indexOf("fr") !== 0) {
+      document.documentElement.lang = "en";
+      document.querySelectorAll("[data-en]").forEach(function (el) { el.textContent = el.getAttribute("data-en"); });
+    }
+  </script>
+</body>
+</html>

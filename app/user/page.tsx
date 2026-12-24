@@ -1,4 +1,5 @@
 'use client'
+import { useUrlTab } from '@/hooks/useUrlTab'
 import { useT } from '@/context/I18nContext'
 import { ProfileSwitchCard } from '@/components/auth/ProfileSwitchCard'
 import { ClientHome } from '@/components/home/ClientHome'
@@ -49,7 +50,7 @@ export function GoLanding() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, logout, switchAccount, profiles } = useAuth()
-  const [activeTab, setActiveTab] = useState('accueil')
+  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'missions', 'reponses', 'livraisons', 'historique', 'contacts', 'adresses', 'portefeuille', 'factures', 'support', 'profil', 'parametres'], 'accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
     trackingCode: searchParams.get('trackingCode') || undefined,
@@ -57,10 +58,6 @@ export function GoLanding() {
     platform: (searchParams.get('platform') as 'GO' | 'FREELANCER' | null) || undefined,
     respondentId: searchParams.get('respondentId') || undefined,
   }
-
-  useEffect(() => {
-    if (searchParams.get('tab') === 'support') setActiveTab('support')
-  }, [searchParams])
 
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<any>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -282,7 +279,7 @@ export function GoLanding() {
         active={activeTab}
         onSelect={setActiveTab}
         dock={['accueil', 'missions', 'livraisons', 'profil']}
-        profile={{ name: `${clientInfo.lastName} ${clientInfo.firstName}`.trim(), role: t('admin.client'), rating: clientInfo.rating }}
+        profile={{ name: `${clientInfo.lastName} ${clientInfo.firstName}`.trim(), role: t('admin.client'), rating: clientInfo.rating, email: user?.email }}
         actorId={user?.actorId}
         onLogout={logout}
       onSwitchAccount={user?.via === 'sso' ? switchAccount : undefined}

@@ -1,10 +1,12 @@
 "use client"
 
 import { translate } from '@/lib/i18n/global'
+import { setCacheScope } from '@/lib/client/query-cache'
 import { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { refreshSession, ensureBusinessProfile, fetchProfilesInfo } from '@/services/authService'
 import { serverLogout } from '@/services/profileService'
+import { purgeSnapshots } from '@/lib/offlineSnapshots'
 import {
   sessionProfiles,
   applyProfiles,
@@ -75,6 +77,8 @@ function clearPersisted() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
   localStorage.removeItem(REFRESH_KEY)
+  // Les copies locales des lectures (missions…) ne survivent pas à la session ; la file d'envoi, elle, reste (par personne).
+  void purgeSnapshots()
 }
 
 /**
@@ -88,6 +92,12 @@ function withTabLock<T>(fn: () => Promise<T>): Promise<T> {
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null)
+
+  // Le cache des lectures est propre à la personne et à l'espace : tout changement (connexion, déconnexion, changement
+  // d'organisation) le vide, jamais de donnée d'une session servie à une autre.
+  useEffect(() => {
+    setCacheScope(user ? [user.id, user.tenantId, user.organizationId, user.agencyId].join(':') : '')
+  }, [user?.id, user?.tenantId, user?.organizationId, user?.agencyId])
   const [loading, setLoading] = useState(true)
   const hasRefreshedProfile = useRef(false)
   const refreshInFlight = useRef<Promise<string | null> | null>(null)

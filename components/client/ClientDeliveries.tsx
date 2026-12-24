@@ -1,5 +1,6 @@
 'use client'
 
+import { TrackLink } from '@/components/ui/track-link'
 import { CopyCode } from '@/components/ui/copy-code'
 import { useT } from '@/context/I18nContext'
 import { useCallback, useEffect, useState } from 'react'
@@ -142,7 +143,7 @@ export function ClientDeliveries({ clientId, mode, onPublish, onOpenWallet }: Pr
                     <div className="min-w-0">
                       <CardTitle className="text-base truncate">{a.title}</CardTitle>
                       <p className="text-[10px] text-muted-foreground italic">{a.pickupAddress?.city || '—'} → {a.deliveryAddress?.city || '—'}</p>
-                      {a.trackingCode && <div className="mt-1"><CopyCode value={a.trackingCode} what={t('ui.copy.what_tracking')} size="sm" /></div>}
+                      {a.trackingCode && <div className="mt-1 flex flex-wrap items-center gap-2"><CopyCode value={a.trackingCode} what={t('ui.copy.what_tracking')} size="sm" /><TrackLink code={a.trackingCode} /></div>}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <Badge variant="outline" className={delivered ? 'bg-green-100 text-green-700 border-green-300' : 'bg-accent-soft text-accent-strong border-accent/40'}>

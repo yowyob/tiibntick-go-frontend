@@ -1,5 +1,7 @@
 'use client'
 
+import { TrackLink } from '@/components/ui/track-link'
+import { PoolingLink } from '@/components/ui/pooling-link'
 import { translate } from '@/lib/i18n/global'
 import { CopyCode } from '@/components/ui/copy-code'
 import { useT } from '@/context/I18nContext'
@@ -23,6 +25,8 @@ import {
   driverSteps,
 } from '@/services/deliveryLifecycle'
 import { offlineFor } from '@/lib/offlineRuntime'
+import { readThrough } from '@/lib/offlineSnapshots'
+import { isTransportError } from '@/lib/offlineQueue'
 import { proofSlotsFor } from '@/lib/imageProof'
 import { ATTEMPT_FAILURE_REASONS, FINAL_ATTEMPT_REASONS } from '@/lib/deliveryStatus'
 import type { ProofFile } from '@/services/offlineDeliveries'
@@ -68,21 +72,26 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
   const [proofs, setProofs] = useState<ProofFile[]>([])
   const [proofsOpen, setProofsOpen] = useState<string | null>(null)
   /** Étapes déjà faites sur le téléphone mais pas encore confirmées par le Core. */
+  /** Date de la copie locale quand la liste affichée vient du téléphone faute de réseau. */
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const [optimistic, setOptimistic] = useState<Record<string, string>>({})
 
   const refresh = useCallback(async () => {
     if (!freelancerId) return
     setLoading(true)
     try {
-      const all = await loadDriverDeliveries(freelancerId)
+      const { data: all, savedAt: copyDate } = await readThrough(
+        userId, `driver-deliveries:${freelancerId}`, () => loadDriverDeliveries(freelancerId), isTransportError,
+      )
       setItems(all.filter((i) => ACTIVE_STATUSES.includes(String(i.delivery.status))))
+      setSavedAt(copyDate)
       setLoadError(null)
     } catch (e) {
       setLoadError(e)
     } finally {
       setLoading(false)
     }
-  }, [freelancerId, toast])
+  }, [freelancerId, userId, toast])
 
   useEffect(() => { refresh() }, [refresh])
   // Un événement du Core (changement d'état, annulation, incident…) arrive dans la boîte : on recharge la liste.
@@ -146,8 +155,14 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
   return (
     <div className="space-y-4">
       <OfflineBanner state={offline} />
+      {savedAt !== null && (
+        <p role="status" data-testid="stale-copy" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {t('freelancer.driverdeliveries.copie_locale', { date: new Date(savedAt).toLocaleString() })}
+        </p>
+      )}
       <InvitationsPanel onAccepted={onChanged} />
       <CashRemitPanel onChanged={onChanged} />
+      <PoolingLink />
       <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
           <RefreshCw className={cn('w-4 h-4 mr-2', loading && 'animate-spin')} /> {t('admin.actualiser')}
@@ -181,7 +196,7 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
                       <p className="text-[10px] text-muted-foreground italic">
                         {announcement?.pickupAddress?.city || '—'} → {announcement?.deliveryAddress?.city || '—'}
                       </p>
-                      {delivery.trackingCode && <div className="mt-1"><CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" /></div>}
+                      {delivery.trackingCode && <div className="mt-1 flex flex-wrap items-center gap-2"><CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" /><TrackLink code={delivery.trackingCode} /></div>}
                     </div>
                     <Badge variant="outline" className="bg-accent-soft text-accent-strong border-accent/40 shrink-0">
                       {queuedLocally ? <CloudOff className="w-3 h-3 mr-1" /> : <Package className="w-3 h-3 mr-1" />}{STATUS_LABEL[shownStatus] ?? shownStatus}{queuedLocally && ' · en attente'}

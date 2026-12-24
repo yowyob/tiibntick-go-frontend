@@ -1,5 +1,6 @@
 'use client'
 
+import { TrackLink } from '@/components/ui/track-link'
 import { CheckCircle2, Download, ExternalLink, ListChecks, Loader2, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -52,6 +53,7 @@ export function SuccessScreen({ result, draft, onAnother }: { result: SendResult
           <div className="space-y-3">
             <CopyCode value={result.trackingCode} what={tr('send.success.tracking_what')} label={tr('send.success.tracking')} size="lg" />
             <p className="text-[13px] text-mute">{tr('send.success.tracking_help')}</p>
+            <TrackLink code={result.trackingCode} />
           </div>
         ) : (
           <Notice tone="info" title={tr('send.success.no_code_title')}>

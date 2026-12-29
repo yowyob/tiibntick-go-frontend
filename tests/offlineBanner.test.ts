@@ -6,7 +6,7 @@ import { proofKindLabel } from '@/components/freelancer/DeliveryProofsGallery'
 import { I18nProvider } from '@/context/I18nContext'
 import fr from '@/locales/fr.json'
 
-const base = { online: true, pending: 0, stuck: 0, flushing: false, flushNow: async () => undefined, discardStuck: async () => {} }
+const base = { online: true, pending: 0, stuck: 0, flushing: false, locked: false, expiring: null as null | { count: number; hours: number; hoursLeft: number }, flushNow: async () => undefined, discardStuck: async () => {} }
 const html = (over: Partial<typeof base>) => renderToStaticMarkup(
     createElement(I18nProvider, { initialLanguage: 'fr', initialBundle: fr as any } as any, createElement(OfflineBanner, { state: { ...base, ...over } as any })),
   )
@@ -25,6 +25,16 @@ describe('OfflineBanner', () => {
     const h = html({ pending: 2 })
     expect(h).toContain("2 actions en attente d&#x27;envoi")
     expect(h).toContain('Envoyer maintenant')
+  })
+  it("quand des preuves attendent le code d'appareil, le dit et propose de le saisir", () => {
+    const h = html({ pending: 1, locked: true })
+    expect(h).toContain('attendent votre code')
+    expect(h).toContain('Saisir le code')
+    expect(h).not.toContain('Envoyer maintenant')
+  })
+  it('prévient des preuves qui vont être supprimées', () => {
+    const h = html({ pending: 1, expiring: { count: 2, hours: 0, hoursLeft: 5 } })
+    expect(h).toContain('2 preuve(s) seront supprimées dans 5 h')
   })
   it('signale les actions bloquées et propose de les abandonner', () => {
     const h = html({ pending: 3, stuck: 1 })

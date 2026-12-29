@@ -9,7 +9,9 @@ const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['nor
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono-ui', display: 'swap' })
 import { MotionProvider } from '@/components/motion/primitives'
 import { ThemeProvider } from '@/components/theme-provider'
+import ProofVaultDialogs from '@/components/freelancer/ProofVaultDialogs'
 import { AuthProvider } from '@/context/AuthContext'
+import { AccountProvider } from '@/context/AccountContext'
 import { NotificationProvider } from '@/context/NotificationContext'
 import { cookies } from 'next/headers'
 import { Toaster } from '@/components/ui/toaster'
@@ -70,9 +72,11 @@ export default async function RootLayout({
           <MotionProvider>
           <AuthProvider>
             <I18nProvider initialLanguage={language} initialBundle={bundle}>
+              <AccountProvider>
               <ProfilePhotoProvider>
                 <NotificationProvider>
                   <LocationTracker />
+                  <ProofVaultDialogs />
                   <LanguagePrompt firstVisit={!languageChosen} />
                   {children}
                   <Toaster />
@@ -80,6 +84,7 @@ export default async function RootLayout({
                   <SlowLoader />
                 </NotificationProvider>
               </ProfilePhotoProvider>
+              </AccountProvider>
             </I18nProvider>
           </AuthProvider>
           </MotionProvider>

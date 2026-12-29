@@ -39,11 +39,15 @@ export interface ChatMeta {
 export interface ChatMessage extends ChatMeta {
   id: string
   announcementId: string
+  /** Nature du message (messagerie commune) : TEXT, ATTACHMENT, SYSTEM (trace de la plateforme) ou CODE (code de remise, jamais en clair). */
+  kind?: 'TEXT' | 'ATTACHMENT' | 'SYSTEM' | 'CODE' | string
   senderId: string
   content: string
   createdAt: string
   readAt?: string | null
   sender: ChatSender
+  /** Avertissement donné à l'AUTEUR seul, sur la réponse à l'envoi : `CONTENT_MASKED` = un code à 6 chiffres tapé a été masqué. */
+  warning?: string | null
 }
 
 /** Message affiché : réel ou en cours d'envoi / en échec côté navigateur. */
@@ -191,6 +195,8 @@ export interface MessageRun {
 export type ThreadItem =
   | { kind: 'day'; key: string; label: string }
   | { kind: 'run'; key: string; run: MessageRun }
+  /** Trace posée par la plateforme : une ligne centrée, sans auteur. */
+  | { kind: 'system'; key: string; message: ViewMessage }
 
 /** « Aujourd'hui », « Hier » ou la date longue. */
 export function dayLabel(iso: string, now: Date = new Date(), locale = 'fr'): string {
@@ -220,6 +226,12 @@ export function buildThread(messages: ViewMessage[], me: string, now: Date = new
       items.push({ kind: 'day', key: `day-${day}`, label: dayLabel(m.createdAt, now, locale) })
       lastDay = day
       run = null
+    }
+    if (m.kind === 'SYSTEM') {
+      items.push({ kind: 'system', key: `system-${m.clientKey ?? m.id}`, message: m })
+      run = null
+      lastAt = at
+      continue
     }
     if (!run || run.authorId !== m.senderId || at - lastAt > RUN_GAP_MS) {
       run = { authorId: m.senderId, mine: m.senderId === me, sender: m.sender, messages: [] }
@@ -314,10 +326,29 @@ export const canDelete = (m: ViewMessage, me: string) => m.state === 'sent' && m
 /** Messages épinglés, dans l'ordre de la conversation. */
 export const pinnedOf = (messages: ViewMessage[]) => messages.filter((m) => m.pinned && !m.removed)
 
+const SYSTEM_CODE_TRACE: Record<string, string> = {
+  'de retrait': 'pickup',
+  'de livraison': 'delivery',
+  'de dépôt': 'deposit',
+  'de sortie': 'exit',
+}
+
+/**
+ * Texte d'une trace posée par la plateforme. Le Core écrit celle d'un envoi de code en français (« Code de retrait transmis
+ * par la plateforme. ») : on la reconnaît pour la dire dans la langue de la personne ; toute autre trace est montrée telle quelle.
+ */
+export function systemText(content: string): string {
+  const m = /^Code (de retrait|de livraison|de dépôt|de sortie) transmis par la plateforme\.$/.exec(content.trim())
+  if (!m) return content
+  return translate('chat.system.code_sent', { kind: translate(`parcel.kind.${SYSTEM_CODE_TRACE[m[1]]}`) })
+}
+
 /** Aperçu court d'un message cité ou épinglé. */
-export function snippet(m: Pick<ViewMessage, 'content' | 'attachments' | 'removed'> | undefined, max = 90): string {
+export function snippet(m: Pick<ViewMessage, 'content' | 'attachments' | 'removed' | 'kind'> | undefined, max = 90): string {
   if (!m) return ''
   if (m.removed) return translate('chat.removed')
+  // Un code de remise ne s'affiche jamais dans un aperçu, même masqué par le Core.
+  if (m.kind === 'CODE') return translate('parcel.code.snippet')
   const text = m.content.trim() || (m.attachments?.[0]?.fileName ?? '')
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }

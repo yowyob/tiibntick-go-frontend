@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { QUEUE_EVENT, offlineFor } from '@/lib/offlineRuntime'
+import { QUEUE_EVENT, offlineFor, protectLegacyProofs, vaultFor } from '@/lib/offlineRuntime'
+import { askForVaultCode } from '@/lib/proofVaultUi'
 import { summaryMessage, type FlushResult } from '@/lib/offlineQueue'
 
 const RETRY_MS = 30_000
@@ -11,6 +12,11 @@ export interface OfflineState {
   pending: number
   stuck: number
   flushing: boolean
+  /** Des preuves attendent le code d'appareil pour partir. */
+  locked: boolean
+  /** Preuves qui seront supprimées dans moins de 24 h si elles ne partent pas. */
+  expiring: { count: number; hoursLeft: number } | null
+  unlock: () => Promise<void>
   flushNow: () => Promise<FlushResult | undefined>
   discardStuck: () => Promise<void>
 }
@@ -27,14 +33,20 @@ export function useOfflineQueue(
   const [pending, setPending] = useState(0)
   const [stuck, setStuck] = useState(0)
   const [flushing, setFlushing] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const [expiring, setExpiring] = useState<OfflineState['expiring']>(null)
   const cb = useRef(opts)
   cb.current = opts
 
   const recount = useCallback(async () => {
     if (!userId) return
     const o = offlineFor(userId)
+    await o.expire()
     setPending(await o.pendingCount())
     setStuck(await o.stuckCount())
+    const vault = vaultFor(userId)
+    setLocked(!!vault && vault.state() === 'locked' && (await o.proofCount()) > 0)
+    setExpiring(await o.expiring())
   }, [userId])
 
   const flushNow = useCallback(async () => {
@@ -74,10 +86,18 @@ export function useOfflineQueue(
     return () => clearInterval(t)
   }, [pending, stuck, flushNow])
 
+  const unlock = useCallback(async () => {
+    if (!userId) return
+    if (await askForVaultCode('unlock')) {
+      await protectLegacyProofs(userId)
+      await flushNow()
+    }
+  }, [userId, flushNow])
+
   const discardStuck = useCallback(async () => {
     if (userId) await offlineFor(userId).discardStuck()
     await recount()
   }, [userId, recount])
 
-  return { online, pending, stuck, flushing, flushNow, discardStuck }
+  return { online, pending, stuck, flushing, locked, expiring, unlock, flushNow, discardStuck }
 }

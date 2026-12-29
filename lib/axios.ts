@@ -1,5 +1,7 @@
 import axios from 'axios'
 import { begin, end } from '@/lib/client/activity'
+import { emitRefusal, readRefusal } from '@/lib/account'
+import { followWindows, hasMore } from '@/lib/client/pagination'
 
 /**
  * Browser → same-origin Core gateway (avoids Core CORS 403 on preflight).
@@ -64,12 +66,32 @@ function flushQueue(token: string | null) {
 
 // Premier maillon des réponses : la requête n'est plus « en cours », qu'elle réussisse ou échoue.
 axiosInstance.interceptors.response.use(
-  (response) => {
+  async (response) => {
     end((response.config as Tracked | undefined)?._trackId)
+    // Liste fenêtrée par le Core (X-Has-More: true) : on lit les fenêtres suivantes, l'écran reçoit la liste entière.
+    const cfg = response.config as typeof response.config & { _window?: boolean }
+    const method = String(cfg?.method || 'get').toLowerCase()
+    if (method === 'get' && !cfg?._window && Array.isArray(response.data) && hasMore(response.headers) && !(cfg?.params && 'offset' in cfg.params)) {
+      const rows = await followWindows<unknown>(
+        { rows: response.data, headers: response.headers as Record<string, unknown> },
+        async (offset) => {
+          const page = await axiosInstance.get(String(cfg.url), {
+            baseURL: cfg.baseURL,
+            params: { ...(cfg.params || {}), offset },
+            _window: true,
+          } as typeof cfg)
+          return { rows: Array.isArray(page.data) ? page.data : [], headers: page.headers as Record<string, unknown> }
+        },
+      )
+      response.data = rows
+    }
     return response
   },
   (error) => {
     end((error?.config as Tracked | undefined)?._trackId)
+    // Un compte restreint, suspendu ou banni, ou une identité à vérifier : l'écran l'explique (l'erreur continue son chemin).
+    const refusal = readRefusal(error)
+    if (refusal) emitRefusal(refusal)
     return Promise.reject(error)
   },
 )

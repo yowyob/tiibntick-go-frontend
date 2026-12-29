@@ -6,6 +6,8 @@ import { createContext, useContext, useState, useEffect, useRef, useCallback, Re
 import { useRouter } from 'next/navigation'
 import { refreshSession, ensureBusinessProfile, fetchProfilesInfo } from '@/services/authService'
 import { serverLogout } from '@/services/profileService'
+import { canLogout } from '@/lib/logoutGuard'
+import { lockAllVaults } from '@/lib/offlineRuntime'
 import { purgeSnapshots } from '@/lib/offlineSnapshots'
 import {
   sessionProfiles,
@@ -79,6 +81,8 @@ function clearPersisted() {
   localStorage.removeItem(REFRESH_KEY)
   // Les copies locales des lectures (missions…) ne survivent pas à la session ; la file d'envoi, elle, reste (par personne).
   void purgeSnapshots()
+  // La clé du coffre des preuves quitte la mémoire ; les preuves non envoyées restent, chiffrées, pour cette personne.
+  lockAllVaults()
 }
 
 /**
@@ -170,7 +174,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [user],
   )
 
-  const logout = useCallback(() => {
+  const doLogout = useCallback(() => {
     // Révocation côté Kernel (meilleur effort) avant d'effacer la session locale. La session locale est effacée tout de suite ;
     // on attend la réponse (au plus 4 s) seulement pour savoir où fermer la session de Yowyob One ID.
     const revocation = serverLogout(user?.token, user?.refreshToken, user?.via)
@@ -186,6 +190,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     })
   }, [router, user?.token, user?.refreshToken, user?.via])
 
+  const logout = useCallback(() => {
+    // Des preuves non envoyées ? La personne est prévenue et peut attendre le réseau (D-256).
+    void canLogout().then((ok) => { if (ok) doLogout() })
+  }, [doLogout])
+
+  const switchNow = useCallback(() => {
+    if (!user) return
+    const revocation = serverLogout(user.token, user.refreshToken, user.via).catch(() => undefined)
+    const bounded = Promise.race([revocation, new Promise<void>((r) => setTimeout(r, 3000))])
+    setUser(null)
+    clearPersisted()
+    void bounded.then(() => {
+      window.location.href = '/api/auth/sso/start?prompt=login'
+    })
+  }, [user])
+
   /**
    * « Changer de compte » : révoque la session de ce compte au Kernel (meilleur effort), efface la session locale, puis
    * renvoie vers Yowyob One ID avec `prompt=login` : le portail redemande la connexion et propose les comptes déjà
@@ -197,14 +217,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       logout()
       return
     }
-    const revocation = serverLogout(user.token, user.refreshToken, user.via).catch(() => undefined)
-    const bounded = Promise.race([revocation, new Promise<void>((r) => setTimeout(r, 3000))])
-    setUser(null)
-    clearPersisted()
-    void bounded.then(() => {
-      window.location.href = '/api/auth/sso/start?prompt=login'
-    })
-  }, [logout, user?.token, user?.refreshToken, user?.via])
+    void canLogout().then((ok) => { if (ok) switchNow() })
+  }, [logout, switchNow, user?.via])
 
   /**
    * Renouvelle le jeton d'accès avec le refreshToken.

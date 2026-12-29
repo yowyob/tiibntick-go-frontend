@@ -1,4 +1,5 @@
 import { translate } from '@/lib/i18n/global'
+import { errorCodeOf } from '@/lib/parcelCodes'
 /**
  * File d'actions hors-ligne du livreur (statuts de livraison + preuves photo/signature).
  *
@@ -10,7 +11,7 @@ import { translate } from '@/lib/i18n/global'
  * Ce module est pur (pas de réseau ni de DOM) : le stockage et le transport sont injectés.
  */
 
-export type OfflineOpType = 'MISSION_STATUS_UPDATE' | 'DELIVERY_CONFIRMATION' | 'HUB_DEPOSIT'
+export type OfflineOpType = 'MISSION_STATUS_UPDATE' | 'DELIVERY_CONFIRMATION' | 'HUB_DEPOSIT' | 'GPS_UPDATE'
 export type ProofKind = 'PICKUP_PHOTO' | 'DELIVERY_PHOTO' | 'SIGNATURE' | 'OTHER'
 
 /** Preuve capturée sur l'appareil : le fichier attend dans `blobs` jusqu'à son envoi. */
@@ -29,7 +30,9 @@ export interface QueuedOp {
   aggregateId: string
   /** Champs de `PATCH /deliveries/{id}/status` + preuves locales. */
   payload: {
-    status: string
+    status?: string
+    /** Trace GPS d'une opération `GPS_UPDATE`. */
+    points?: { lat: number; lng: number; atMs: number }[]
     confirmationCode?: string
     reason?: string
     relayPointId?: string
@@ -73,6 +76,65 @@ export async function pending(store: QueueStore): Promise<QueuedOp[]> {
 }
 
 export const isStuck = (op: QueuedOp) => op.attempts >= MAX_ATTEMPTS
+
+/** Une preuve non envoyée ne reste pas plus longtemps sur l'appareil (D-256) ; on prévient quand il reste moins de 24 h. */
+export const PROOF_TTL_MS = 72 * 3_600_000
+export const PROOF_WARN_MS = 24 * 3_600_000
+
+/**
+ * Supprime les fichiers des preuves capturées il y a plus de `ttl`. L'opération reste dans la file : à l'envoi, le fichier
+ * introuvable est signalé (« preuve perdue sur l'appareil ») et le reste part normalement, le serveur restant la référence.
+ * Rend le nombre de preuves au-delà du délai (les mêmes sont recomptées à chaque appel tant que l'opération attend).
+ */
+export async function expireProofs(store: QueueStore, now: number = Date.now(), ttl: number = PROOF_TTL_MS): Promise<number> {
+  let removed = 0
+  for (const op of await store.all()) {
+    for (const proof of op.payload.proofs ?? []) {
+      if (now - proof.capturedAtMs > ttl) {
+        await store.removeBlob(proof.blobId) // sans effet si déjà supprimé : l'appel est répétable
+        removed++
+      }
+    }
+  }
+  return removed
+}
+
+/**
+ * Retire des opérations en file le code de remise (6 chiffres tapé par le livreur) qui n'a plus d'utilité : opération
+ * abandonnée (trop d'échecs d'envoi) ou en attente depuis plus de `ttl` (72 h, comme les preuves). Un code envoyé ou refusé
+ * disparaît déjà avec son opération ; ceci ne ferme que les cas où elle reste sur l'appareil. L'opération n'est pas retirée :
+ * si elle part quand même, le Core la refusera faute de code, ce qui se lira dans le compte rendu de l'envoi.
+ * Rend le nombre de codes effacés (répétable).
+ */
+export async function scrubCodes(store: QueueStore, now: number = Date.now(), ttl: number = PROOF_TTL_MS): Promise<number> {
+  let scrubbed = 0
+  for (const op of await store.all()) {
+    if (!op.payload.confirmationCode) continue
+    if (!isStuck(op) && now - op.localTimestampMs <= ttl) continue
+    const { confirmationCode: _gone, ...payload } = op.payload
+    await store.put({ ...op, payload, lastError: op.lastError ?? translate('lib.offlinequeue.code_erased') })
+    scrubbed++
+  }
+  return scrubbed
+}
+
+/** Preuves qui vont expirer dans moins de `warn` : nombre et temps restant de la plus pressée. */
+export async function expiringProofs(store: QueueStore, now: number = Date.now(), ttl: number = PROOF_TTL_MS, warn: number = PROOF_WARN_MS): Promise<{ count: number; hoursLeft: number } | null> {
+  let count = 0
+  let soonest = Infinity
+  for (const op of await store.all()) {
+    for (const proof of op.payload.proofs ?? []) {
+      const left = proof.capturedAtMs + ttl - now
+      if (left > 0 && left <= warn) { count++; soonest = Math.min(soonest, left) }
+    }
+  }
+  return count ? { count, hoursLeft: Math.max(1, Math.ceil(soonest / 3_600_000)) } : null
+}
+
+/** Nombre de preuves encore en file (pour avertir avant une déconnexion). */
+export async function pendingProofCount(store: QueueStore): Promise<number> {
+  return (await store.all()).reduce((n, op) => n + (op.payload.proofs?.length ?? 0), 0)
+}
 
 export interface EnqueueInput {
   deliveryId: string
@@ -125,6 +187,25 @@ export async function enqueueStatus(store: QueueStore, input: EnqueueInput): Pro
   return op
 }
 
+/** Trace GPS gardée pendant une coupure : une seule opération `GPS_UPDATE` rattachée à la livraison en cours. */
+export async function enqueueGps(store: QueueStore, input: { deliveryId: string; points: { lat: number; lng: number; atMs: number }[]; now?: number; newId?: () => string }): Promise<QueuedOp | null> {
+  if (!input.points.length) return null
+  const existing = await store.all()
+  const next = existing.reduce((m, o) => Math.max(m, o.sequenceNumber), 0) + 1
+  const op: QueuedOp = {
+    id: (input.newId ?? newUuid)(),
+    type: 'GPS_UPDATE',
+    aggregateType: 'DELIVERY',
+    aggregateId: input.deliveryId,
+    payload: { points: input.points },
+    localTimestampMs: input.now ?? Date.now(),
+    sequenceNumber: next,
+    attempts: 0,
+  }
+  await store.put(op)
+  return op
+}
+
 /** Corps de `POST /api/v1/sync/push` : la charge utile voyage en chaîne JSON (contrat du Core). */
 export function toPushRequest(ops: QueuedOp[], resolvedProofs: Map<string, string>, lastSyncToken?: string) {
   return {
@@ -162,6 +243,8 @@ export function isTransportError(err: any): boolean {
   if (!err) return false
   const status = err?.response?.status
   if (status === undefined) return true // pas de réponse du tout
+  // Trop de codes de remise faux : le Core a répondu et décidé. Ce n'est pas une panne, rien ne se range en file pour être rejoué.
+  if (status === 429 && errorCodeOf(err) === 'HANDOVER_CODE_BLOCKED') return false
   return status === 408 || status === 429 || status === 502 || status === 503 || status === 504
 }
 
@@ -170,11 +253,14 @@ export interface FlushDeps {
   /** Envoie les fichiers au stockage de preuves et rend l'identifiant de fichier. */
   uploadBlob: (blob: Blob, proof: LocalProof) => Promise<string>
   push: (body: ReturnType<typeof toPushRequest>) => Promise<PushSummary>
+  /** Faux tant que le coffre est verrouillé : les opérations qui portent des preuves attendent, dans l'ordre. */
+  canReadProofs?: () => boolean
 }
 
 export type FlushResult =
   | { status: 'idle' }
   | { status: 'offline'; remaining: number }
+  | { status: 'locked'; remaining: number }
   | { status: 'rejected'; remaining: number; error: string }
   | { status: 'synced'; sent: number; applied: number; refused: number; conflicts: number; lostProofs: number }
 
@@ -185,6 +271,13 @@ export type FlushResult =
 export async function flushQueue(deps: FlushDeps, uploaded: Map<string, string> = new Map()): Promise<FlushResult> {
   let queue = (await pending(deps.store)).filter((o) => !isStuck(o))
   if (queue.length === 0) return { status: 'idle' }
+
+  // Coffre verrouillé : on n'envoie que ce qui précède la première opération portant des preuves (l'ordre des étapes compte).
+  if (deps.canReadProofs && !deps.canReadProofs()) {
+    const firstBlocked = queue.findIndex((o) => (o.payload.proofs?.length ?? 0) > 0 && o.payload.proofs!.some((p) => !uploaded.has(p.blobId)))
+    if (firstBlocked === 0) return { status: 'locked', remaining: queue.length }
+    if (firstBlocked > 0) queue = queue.slice(0, firstBlocked)
+  }
 
   let lostProofs = 0
   try {
@@ -234,7 +327,7 @@ export async function flushQueue(deps: FlushDeps, uploaded: Map<string, string> 
 /** Libellé court pour la bannière : « 2 actions en attente d'envoi ». */
 export function pendingLabel(count: number): string {
   if (count <= 0) return ''
-  return `${count} action${count > 1 ? 's' : ''} en attente d'envoi`
+  return translate(count > 1 ? 'lib.offlinequeue.pending_other' : 'lib.offlinequeue.pending_one', { count })
 }
 
 /** Résumé lisible d'un envoi terminé, pour un toast. */

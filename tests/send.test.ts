@@ -3,8 +3,29 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { emptyDraft, type SendDraft } from '@/lib/send/model'
 import { isValidPhone, normalizePhone, toAddressDTO, validateAll, validateParcel, validateSender } from '@/lib/send/payload'
+import { toPacket } from '@/lib/send/payload'
 
 /* ───────────── Logique pure ───────────── */
+
+describe('valeur déclarée', () => {
+  const withValue = (declaredValue: string): SendDraft => {
+    const d = emptyDraft()
+    d.parcel = { ...d.parcel, designation: 'Colis', weightKg: '2', declaredValue }
+    return d
+  }
+  it('est facultative et part dans le paquet seulement quand elle est saisie', () => {
+    expect(toPacket(withValue('')).declaredValue).toBeUndefined()
+    expect(toPacket(withValue('150000')).declaredValue).toBe(150000)
+    expect(toPacket(withValue('12,5')).declaredValue).toBe(12.5)
+  })
+  it('refuse une valeur illisible ou négative, accepte zéro et le vide', () => {
+    expect(validateParcel(withValue('abc'))['parcel.declaredValue']).toBe('positive')
+    expect(validateParcel(withValue('-5'))['parcel.declaredValue']).toBe('positive')
+    expect(validateParcel(withValue('0'))['parcel.declaredValue']).toBeUndefined()
+    expect(validateParcel(withValue(''))['parcel.declaredValue']).toBeUndefined()
+  })
+})
+
 
 describe('téléphone', () => {
   it('met au format international selon le pays', () => {
@@ -169,6 +190,24 @@ describe('envoi — mode Go (prix fixe)', () => {
     expect(post.body).not.toHaveProperty('amount')
     expect(seen.some((s) => s.url === '/api/announcements' && s.method === 'POST')).toBe(false)
   })
+  it("envoie l'e-mail du destinataire (rogné) pour que le Core retrouve son compte ; l'e-mail de l'expéditeur ne part pas", async () => {
+    vi.resetModules()
+    const { submitParcel } = await import('@/lib/send/submit')
+    const d = draft('go')
+    d.recipient.email = '  Bob.Kamga@Example.org '
+    await submitParcel(d, ctx)
+    const post = seen.find((s) => s.url === '/api/delivery-needs')!
+    expect(post.body.recipientEmail).toBe('Bob.Kamga@Example.org')
+    expect(post.body).not.toHaveProperty('senderEmail')
+    expect(post.body).not.toHaveProperty('shipperEmail')
+  })
+  it("sans e-mail saisi pour le destinataire, aucun champ vide n'est envoyé", async () => {
+    vi.resetModules()
+    const { submitParcel } = await import('@/lib/send/submit')
+    await submitParcel(draft('go'), ctx)
+    const post = seen.find((s) => s.url === '/api/delivery-needs')!
+    expect(post.body).not.toHaveProperty('recipientEmail')
+  })
   it("fonctionne sans prix de grille (l'écran ne montre alors aucun prix)", async () => {
     core.price = null
     vi.resetModules()
@@ -192,5 +231,49 @@ describe('garde-fous', () => {
     const d = draft('go'); d.mode = null
     await expect(submitParcel(d, ctx)).rejects.toBeInstanceOf(SendBlocked)
     expect(seen).toHaveLength(0)
+  })
+})
+
+describe('envoi — mode Go : le destinataire selon son mode (serveur factice)', () => {
+  async function sendWith(mutate: (d: SendDraft) => void) {
+    vi.resetModules()
+    const { submitParcel } = await import('@/lib/send/submit')
+    const d = draft('go')
+    mutate(d)
+    await submitParcel(d, ctx)
+    return seen.find((s) => s.url === '/api/delivery-needs')!.body
+  }
+
+  it("« Moi-même » : le mode part, aucun nom ni contact de destinataire", async () => {
+    const body = await sendWith((d) => { d.designation = { ...d.designation, mode: 'SELF' } })
+    expect(body.recipientMode).toBe('SELF')
+    for (const k of ['recipientFirstName', 'recipientLastName', 'recipientPhone', 'recipientEmail', 'recipientUserId', 'giftMessage', 'revealAt']) expect(body).not.toHaveProperty(k)
+  })
+
+  it('compte TiiBnTick : le compte choisi part, pas de contact saisi', async () => {
+    const body = await sendWith((d) => { d.designation = { ...d.designation, mode: 'ACCOUNT', account: { userId: 'u-awa', displayName: 'Awa M.' } } })
+    expect(body).toMatchObject({ recipientMode: 'ACCOUNT', recipientUserId: 'u-awa' })
+    expect(body).not.toHaveProperty('recipientPhone')
+    expect(body).not.toHaveProperty('recipientEmail')
+  })
+
+  it('personne sans compte : identité, contacts au format international et langue', async () => {
+    const body = await sendWith((d) => { d.designation = { ...d.designation, mode: 'EXTERNAL', language: 'en' }; d.recipient.email = ' bob@mail.cm ' })
+    expect(body).toMatchObject({ recipientMode: 'EXTERNAL', recipientFirstName: 'Bob', recipientLastName: 'Kamga', recipientPhone: '+237699000111', recipientEmail: 'bob@mail.cm', recipientLanguage: 'en' })
+  })
+
+  it('surprise discrète : message cadeau et date de révélation en UTC (ISO)', async () => {
+    const body = await sendWith((d) => { d.designation = { ...d.designation, mode: 'SURPRISE_DISCREET', giftMessage: '  Bon anniversaire ', revealAt: '2099-01-01T09:00' } })
+    expect(body.recipientMode).toBe('SURPRISE_DISCREET')
+    expect(body.giftMessage).toBe('Bon anniversaire')
+    expect(body.revealAt).toMatch(/^2099-01-01T\d\d:00:00(\.000)?Z$/)
+  })
+
+  it('le mode Freelancer ne reçoit aucun champ de mode (contrat inchangé)', async () => {
+    vi.resetModules()
+    const { submitParcel } = await import('@/lib/send/submit')
+    await submitParcel(draft('freelancer'), ctx)
+    const post = seen.find((s) => s.url === '/api/announcements' && s.method === 'POST')!
+    expect(post.body).not.toHaveProperty('recipientMode')
   })
 })

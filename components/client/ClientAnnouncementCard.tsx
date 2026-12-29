@@ -1,9 +1,11 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import { useState } from 'react'
 
 import { AnnouncementState, CourierBadge, Metrics, ModeTag, RouteLine, formatAmount, isQuoteAnnouncement, placeLabel } from '@/components/console/parts'
 import { HandoverCodesCard } from '@/components/client/HandoverCodesCard'
+import { NeedDestinationButton } from '@/components/destination/NeedDestinationManager'
 import { EASE } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/context/I18nContext'
@@ -22,6 +24,8 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
   const quote = isQuoteAnnouncement(a)
   const assigned = a.status === 'ASSIGNED'
   const published = a.status === 'PUBLISHED'
+  /** Le destinataire ou le lieu a changé : le Core a émis un nouveau code de livraison, la carte des codes se relit. */
+  const [codesVersion, setCodesVersion] = useState(0)
   return (
     <motion.article
       layout
@@ -50,9 +54,10 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
       {assigned && a.assignedDeliveryPersonFirstName && (
         <CourierBadge first={a.assignedDeliveryPersonFirstName} last={a.assignedDeliveryPersonLastName} phone={a.assignedDeliveryPersonPhone} />
       )}
-      {assigned && <HandoverCodesCard announcementId={a.id} userId={userId} />}
+      {assigned && <HandoverCodesCard announcementId={a.id} userId={userId} reloadKey={codesVersion} />}
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
         <Button size="sm" variant="outline" className="flex-1" onClick={onDetails}>{t('user.voir_details')}</Button>
+        {!quote && (assigned || published) && <NeedDestinationButton announcementId={a.id} userId={userId} courierElected={assigned} onChanged={() => setCodesVersion((v) => v + 1)} />}
         {!published && !assigned && <Button size="sm" className="flex-1" onClick={onPublish}>{t('user.publier')}</Button>}
         {!assigned && <Button size="sm" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={onDelete}>{t('user.supprimer')}</Button>}
       </div>

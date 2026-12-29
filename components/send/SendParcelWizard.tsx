@@ -10,15 +10,17 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Notice, PageHeader, Panel, Skeleton } from '@/components/ui/layout'
 import { Loading } from '@/components/ui/states'
 import { useAuth } from '@/context/AuthContext'
-import { useT } from '@/context/I18nContext'
-import { emptyDraft, STEPS, type SendDraft, type SendMode, type StepId } from '@/lib/send/model'
-import { validateParcel, validateRecipient, validateSender, validateAll, type FieldErrors, type RouteEstimate } from '@/lib/send/payload'
+import { useI18n, useT } from '@/context/I18nContext'
+import { emptyDesignationDraft, emptyDraft, emptyParcel, STEPS, type SendDraft, type SendMode, type StepId } from '@/lib/send/model'
+import { validateParcel, validateSender, type FieldErrors, type RouteEstimate } from '@/lib/send/payload'
+import { validateEverything, validateRecipientStep } from '@/lib/send/validation'
 import { SendBlocked, submitParcel, type SendResult } from '@/lib/send/submit'
 import { getRoute } from '@/services/routing'
 import { cn } from '@/lib/utils'
 import { ModeStep } from './ModeStep'
 import { ParcelForm } from './ParcelForm'
 import { PartyForm } from './PartyForm'
+import { RecipientStep } from './RecipientStep'
 import { ReviewStep } from './ReviewStep'
 import { Stepper } from './Stepper'
 import { SuccessScreen } from './SuccessScreen'
@@ -27,8 +29,8 @@ import { SuccessScreen } from './SuccessScreen'
 const draftKey = (userId: string) => `tnt.go.send.draft.v2.${userId}`
 
 /** Brouillon neuf : l'expéditeur est la personne connectée (modifiable). */
-function freshDraft(user: { firstName?: string; lastName?: string; phone?: string; email?: string; street?: string } | null): SendDraft {
-  const base = emptyDraft()
+function freshDraft(user: { firstName?: string; lastName?: string; phone?: string; email?: string; street?: string } | null, language: 'fr' | 'en'): SendDraft {
+  const base = emptyDraft(undefined, language)
   if (!user) return base
   return { ...base, sender: { ...base.sender, firstName: user.firstName || '', lastName: user.lastName || '', phone: user.phone || '', email: user.email || '', place: { ...base.sender.place, street: user.street || '' } } }
 }
@@ -39,17 +41,21 @@ function loadDraft(userId: string): { draft: SendDraft; step: StepId } | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as { draft?: SendDraft; step?: StepId }
     if (!parsed.draft?.sender || !parsed.draft.recipient || !parsed.draft.parcel) return null
-    return { draft: parsed.draft, step: STEPS.includes(parsed.step as StepId) ? (parsed.step as StepId) : 'mode' }
+    // Un brouillon d'avant les modes du destinataire n'a pas de désignation : on en pose une vide.
+    // Idem pour la valeur déclarée (champ ajouté depuis) : un champ absent reste vide, jamais `undefined`.
+    const draft = { ...parsed.draft, designation: { ...emptyDesignationDraft(), ...parsed.draft.designation }, parcel: { ...emptyParcel(), ...parsed.draft.parcel } } as SendDraft
+    return { draft, step: STEPS.includes(parsed.step as StepId) ? (parsed.step as StepId) : 'mode' }
   } catch {
     return null
   }
 }
 
 const validatorFor = (step: StepId, d: SendDraft): FieldErrors =>
-  step === 'mode' ? (d.mode ? {} : { mode: 'required' }) : step === 'sender' ? validateSender(d) : step === 'recipient' ? validateRecipient(d) : step === 'parcel' ? validateParcel(d) : validateAll(d)
+  step === 'mode' ? (d.mode ? {} : { mode: 'required' }) : step === 'sender' ? validateSender(d) : step === 'recipient' ? validateRecipientStep(d) : step === 'parcel' ? validateParcel(d) : validateEverything(d)
 
 export function SendParcelWizard() {
   const tr = useT()
+  const { language } = useI18n()
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
@@ -75,7 +81,7 @@ export function SendParcelWizard() {
   useEffect(() => {
     if (authLoading) return // la session est relue du navigateur après le premier rendu
     const saved = user ? loadDraft(user.id) : null
-    let base = saved?.draft ?? freshDraft(user)
+    let base = saved?.draft ?? freshDraft(user, language)
     if (presetMode) base = { ...base, mode: presetMode as SendMode }
     setDraft(base)
     if (saved) {
@@ -145,14 +151,14 @@ export function SendParcelWizard() {
   const restart = () => {
     try { if (user) localStorage.removeItem(draftKey(user.id)) } catch { /* rien */ }
     touched.current = false
-    setDraft(freshDraft(user)); setStep('mode'); setReached(0); setAttempted({}); setResult(null); setSubmitError(undefined); setResumed(false)
+    setDraft(freshDraft(user, language)); setStep('mode'); setReached(0); setAttempted({}); setResult(null); setSubmitError(undefined); setResumed(false)
     router.replace(pathname)
   }
 
   async function send() {
     if (sending.current) return // double clic : une seule écriture
     setAttempted((a) => ({ ...a, review: true }))
-    if (Object.keys(validateAll(draft)).length) return
+    if (Object.keys(validateEverything(draft)).length) return
     sending.current = true
     setSubmitting(true)
     setSubmitError(undefined)
@@ -243,7 +249,10 @@ export function SendParcelWizard() {
           </div>
         )}
         {step === 'sender' && <PartyForm prefix="sender" value={draft.sender} onChange={(sender) => change({ sender })} errors={shownErrors} />}
-        {step === 'recipient' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.clientId} canPickContact near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />}
+        {step === 'recipient' && draft.mode === 'go' && (
+          <RecipientStep draft={draft} onChange={change} errors={shownErrors} clientId={user.clientId} near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />
+        )}
+        {step === 'recipient' && draft.mode !== 'go' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.clientId} canPickContact near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />}
         {step === 'parcel' && <ParcelForm value={draft.parcel} onChange={(parcel) => change({ parcel })} errors={shownErrors} />}
         {step === 'review' && (
           <ReviewStep draft={draft} onChange={change} route={route} errors={shownErrors} onEdit={go} submitting={submitting} submitError={submitError} onSubmit={send} />

@@ -29,6 +29,10 @@ beforeAll(async () => {
         if (b.status === 'PICKED_UP' && b.confirmationCode !== '123456') return json(400, { message: 'Invalid code' })
         return json(200, { id: 'D1', status: b.status, tarif: 1000 })
       }
+      if (req.method === 'PATCH' && req.url === '/api/v1/deliveries/D2/status') {
+        res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '754' })
+        return void res.end(JSON.stringify({ status: 429, code: 'HANDOVER_CODE_BLOCKED', message: 'réessayez dans 13 minute(s).', retryAfterSeconds: 754 }))
+      }
       if (req.method === 'POST' && req.url?.startsWith('/api/v1/media/evidence')) {
         if (evidenceDown) return req.socket.destroy()
         evidenceCount++
@@ -52,15 +56,40 @@ afterAll(() => new Promise<void>((r) => { server.closeAllConnections(); server.c
 
 beforeEach(() => { evidenceDown = false; down = false; pushStatus = 200; log.length = 0; pushBodies = []; evidenceCount = 0 })
 
-async function make(userId = 'U1') {
+async function make(userId = 'U1', extra: Record<string, unknown> = {}) {
   vi.resetModules()
   const { createOfflineDeliveries } = await import('@/services/offlineDeliveries')
   const store = createMemoryStore()
   let n = 0
-  return { store, api: createOfflineDeliveries({ store, userId, deviceId: 'phone-1', newId: () => `id-${++n}` }) }
+  return { store, api: createOfflineDeliveries({ store, userId, deviceId: 'phone-1', newId: () => `id-${++n}`, ...extra } as any) }
 }
 
 const photo = () => new Blob(['jpegbytes'], { type: 'image/jpeg' })
+
+describe('offlineDeliveries — coffre des preuves', () => {
+  it('sans code, une preuve hors ligne n’est pas gardée : rien n’est mis en file et le refus est expliqué', async () => {
+    const { api, store } = await make('U1', { ensureProofVault: async () => false })
+    down = true
+    await expect(api.submit('D1', 'DELIVERED', { confirmationCode: '654321' }, [{ kind: 'DELIVERY_PHOTO', blob: photo() }])).rejects.toMatchObject({ name: 'ProofVaultDeclinedError' })
+    expect(await pending(store)).toEqual([])
+  })
+
+  it('un statut sans preuve ne demande jamais de code', async () => {
+    let asked = 0
+    const { api } = await make('U1', { ensureProofVault: async () => { asked++; return true } })
+    down = true
+    expect(await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' })).toEqual({ queued: true })
+    expect(asked).toBe(0)
+  })
+
+  it('avec le code, la preuve est gardée', async () => {
+    const { api, store } = await make('U1', { ensureProofVault: async () => true })
+    down = true
+    expect(await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' }, [{ kind: 'DELIVERY_PHOTO', blob: photo() }])).toEqual({ queued: true })
+    expect(await api.proofCount()).toBe(1)
+    expect((await pending(store))[0].payload.proofs).toHaveLength(1)
+  })
+})
 
 describe('offlineDeliveries', () => {
   it('en ligne : le statut passe directement, les preuves sont téléversées et rattachées', async () => {
@@ -73,17 +102,47 @@ describe('offlineDeliveries', () => {
     expect(log.some((l) => l.url.startsWith('/api/v1/media/evidence') && l.body.includes('jpegbytes'))).toBe(true)
   })
 
+  it('en ligne, la clôture (DELIVERED) part APRÈS ses preuves : le Core les lit pour les garder et pour exiger une preuve', async () => {
+    const { api, store } = await make()
+    const r = await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' }, [{ kind: 'DELIVERY_PHOTO', blob: photo() }])
+    expect(r).toMatchObject({ queued: false, delivery: { status: 'DELIVERED' }, proofsPending: 0 })
+    const order = log.filter((l) => l.url === '/api/v1/deliveries/D1/proofs' || l.url === '/api/v1/deliveries/D1/status').map((l) => l.url.split('/').pop())
+    expect(order).toEqual(['proofs', 'status'])
+    expect(await pending(store)).toEqual([])
+  })
+
+  it('réseau perdu pendant l’envoi des preuves d’une clôture : tout est rangé dans la file, rien n’est clôturé', async () => {
+    const { api, store } = await make()
+    evidenceDown = true
+    const r = await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' }, [{ kind: 'DELIVERY_PHOTO', blob: photo() }])
+    expect(r).toEqual({ queued: true })
+    expect(log.some((l) => l.url === '/api/v1/deliveries/D1/status')).toBe(false)
+    expect((await pending(store)).length).toBe(1)
+  })
+
   it('un refus du Core (code invalide) remonte tout de suite et ne met rien en file', async () => {
     const { api, store } = await make()
     await expect(api.submit('D1', 'PICKED_UP', { confirmationCode: '000000' })).rejects.toMatchObject({ response: { status: 400 } })
     expect(await pending(store)).toEqual([])
   })
 
+  it('un blocage après trop de codes faux (429 HANDOVER_CODE_BLOCKED) remonte tout de suite : jamais rangé en file, jamais rejoué', async () => {
+    const { api, store } = await make()
+    const before = log.length
+    await expect(api.submit('D2', 'DELIVERED', { confirmationCode: '111111' })).rejects.toMatchObject({
+      response: { status: 429, data: { code: 'HANDOVER_CODE_BLOCKED', retryAfterSeconds: 754 } },
+    })
+    expect(await pending(store)).toEqual([])
+    expect(log.length - before).toBe(1) // une seule tentative, aucun rejeu
+    expect(log.filter((l) => l.url === '/api/v1/sync/push')).toEqual([])
+  })
+
   it('hors-ligne : l’action est rangée avec ses fichiers, puis envoyée au retour du réseau', async () => {
     const { api, store } = await make('U1')
     down = true
+    const taken = Date.now() - 60_000 // une preuve de plus de 72 h serait supprimée avant l'envoi (D-256)
     const r = await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' }, [
-      { kind: 'DELIVERY_PHOTO', blob: photo(), capturedAtMs: 1700000000000 },
+      { kind: 'DELIVERY_PHOTO', blob: photo(), capturedAtMs: taken },
       { kind: 'SIGNATURE', blob: new Blob(['sig'], { type: 'image/png' }) },
     ])
     expect(r).toEqual({ queued: true })
@@ -104,7 +163,7 @@ describe('offlineDeliveries', () => {
     const payload = JSON.parse(op.payload)
     expect(payload).toMatchObject({ status: 'DELIVERED', confirmationCode: '654321' })
     expect(payload.proofs).toHaveLength(2)
-    expect(payload.proofs[0]).toMatchObject({ kind: 'DELIVERY_PHOTO', capturedAt: 1700000000000, fileId: expect.stringMatching(/^0000/) })
+    expect(payload.proofs[0]).toMatchObject({ kind: 'DELIVERY_PHOTO', capturedAt: taken, fileId: expect.stringMatching(/^0000/) })
     expect(evidenceCount).toBe(2)
   })
 
@@ -157,6 +216,32 @@ describe('offlineDeliveries', () => {
     expect(await api.flush()).toEqual({ status: 'idle' })
     expect(await api.discardStuck()).toBe(1)
     expect(await api.pendingCount()).toBe(0)
+  })
+
+  it('le code rangé hors ligne disparaît de l’appareil dès l’envoi, même refusé par le Core', async () => {
+    const { api, store } = await make()
+    down = true
+    await api.submit('D1', 'PICKED_UP', { confirmationCode: '123456' })
+    expect(JSON.stringify(await pending(store))).toContain('123456')
+    down = false
+    expect((await api.flush()).status).toBe('synced')
+    expect(JSON.stringify(await store.all())).not.toContain('123456')
+  })
+
+  it('un code gardé trop longtemps ou dans une opération abandonnée est effacé, l’opération reste', async () => {
+    const { api, store } = await make()
+    down = true
+    await api.submit('D1', 'PICKED_UP', { confirmationCode: '123456' })
+    await api.submit('D1', 'DELIVERED', { confirmationCode: '654321' })
+    const ops = await pending(store)
+    await store.put({ ...ops[0], localTimestampMs: Date.now() - 73 * 3_600_000 })   // trop ancienne
+    await store.put({ ...ops[1], attempts: 5 })                                       // abandonnée
+    await api.expire()
+    const left = await pending(store)
+    expect(left).toHaveLength(2)
+    expect(JSON.stringify(left)).not.toContain('123456')
+    expect(JSON.stringify(left)).not.toContain('654321')
+    expect(left[0].payload.status).toBe('PICKED_UP')
   })
 
   it('rejouer la même file (réponse perdue) renvoie les mêmes identifiants d’opération', async () => {

@@ -1,6 +1,8 @@
 import { translate, lazyValue } from '@/lib/i18n/global'
 import apiClient from '@/lib/axios'
+import { coreErrorText } from '@/lib/client/errors'
 import { getAnnouncementById, type AnnouncementResponseDTO } from '@/services/announcementService'
+import type { HandoverCodeKind } from '@/lib/parcelCodes'
 import {
   DELIVERY_STATUSES,
   LEGACY_STATUSES,
@@ -71,14 +73,17 @@ export { isActiveStatus }
 
 /**
  * Une action que le livreur peut déclencher sur une livraison.
- * Le Core exige un code à 6 chiffres pour PICKED_UP (remis par l'expéditeur) et pour DELIVERED en remise directe
- * (remis par le destinataire). Un échec de remise doit porter un motif `CLIENT_*` ; un dépôt au relais, le relais
- * choisi par l'expéditeur.
+ * Le Core exige un code à 6 chiffres : de retrait pour PICKED_UP (remis par l'expéditeur), de livraison pour DELIVERED
+ * en remise directe (remis par le destinataire), de dépôt pour AT_RELAY_HUB et de sortie pour reprendre le colis d'un
+ * relais (les deux tenus par le guichet). Un échec de remise doit porter un motif `CLIENT_*` ; un dépôt au relais, le
+ * relais choisi par l'expéditeur.
  */
 export interface DriverStep {
   to: DeliveryStatus
   label: string
   needsCode?: boolean
+  /** Quel code est demandé : sert au libellé de la saisie et au suivi des essais. */
+  codeKind?: HandoverCodeKind
   codeFrom?: string
   /** Demande un motif d'échec parmi `ATTEMPT_FAILURE_REASONS`. */
   needsReason?: boolean
@@ -106,24 +111,25 @@ export function driverSteps(status: string, ctx: DriverStepContext = {}): Driver
     to: 'DELIVERED',
     label: t('services.deliverylifecycle.colis_remis'),
     needsCode: true,
+    codeKind: 'DELIVERY',
     codeFrom: t('services.deliverylifecycle.le_destinataire'),
   }
   switch (canonicalStatus(status)) {
     case 'ASSIGNED':
-      return [{ to: 'PICKED_UP', label: t('services.deliverylifecycle.j_ai_recupere_le_colis'), needsCode: true, codeFrom: t('services.deliverylifecycle.l_expediteur') }]
+      return [{ to: 'PICKED_UP', label: t('services.deliverylifecycle.j_ai_recupere_le_colis'), needsCode: true, codeKind: 'PICKUP', codeFrom: t('services.deliverylifecycle.l_expediteur') }]
     case 'PICKED_UP':
       return [{ to: 'IN_TRANSIT', label: t('services.deliverylifecycle.je_suis_en_route') }]
     case 'IN_TRANSIT': {
       const steps: DriverStep[] = [deliver]
       if (ctx.destinationRelayPointId) {
-        steps.push({ to: 'AT_RELAY_HUB', label: t('services.deliverylifecycle.step_deposit_relay'), relayPointId: ctx.destinationRelayPointId })
+        steps.push({ to: 'AT_RELAY_HUB', label: t('services.deliverylifecycle.step_deposit_relay'), needsCode: true, codeKind: 'DEPOSIT', codeFrom: t('parcel.handover.from_counter'), relayPointId: ctx.destinationRelayPointId })
       }
       return [...steps, failed]
     }
     case 'AT_RELAY_HUB':
       return [
         { to: 'OUT_FOR_DELIVERY', label: t('services.deliverylifecycle.step_final_leg') },
-        { to: 'IN_TRANSIT', label: t('services.deliverylifecycle.step_resume_transit'), secondary: true },
+        { to: 'IN_TRANSIT', label: t('services.deliverylifecycle.step_resume_transit'), needsCode: true, codeKind: 'EXIT', codeFrom: t('parcel.handover.from_counter'), secondary: true },
       ]
     case 'OUT_FOR_DELIVERY':
       return [deliver, failed]
@@ -225,6 +231,9 @@ export async function cancelDelivery(deliveryId: string, reason?: string): Promi
 
 /** Message lisible depuis une erreur axios du Core (ProblemDetail, ApiResponse ou texte). */
 export function coreErrorMessage(e: any, fallback = translate('services.deliverylifecycle.le_core_a_refuse_la')): string {
+  // Refus typé du Core (relais fermé ou plein, preuve exigée, caisse, trop de demandes…) : texte dans la langue active.
+  const typed = coreErrorText(e)
+  if (typed) return typed
   const d = e?.response?.data
   return d?.detail || d?.error?.message || d?.message || (typeof d === 'string' ? d : '') || e?.message || fallback
 }

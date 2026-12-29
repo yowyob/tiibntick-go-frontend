@@ -52,6 +52,8 @@ export function validateParcel(d: SendDraft): FieldErrors {
   const e: FieldErrors = {}
   need(e, 'parcel.designation', d.parcel.designation, 'required')
   if (!positive(d.parcel.weightKg)) e['parcel.weightKg'] = d.parcel.weightKg.trim() ? 'positive' : 'required'
+  if (d.parcel.declaredValue.trim() && num(d.parcel.declaredValue) === undefined) e['parcel.declaredValue'] = 'positive'
+  else if (d.parcel.declaredValue.trim() && (num(d.parcel.declaredValue) as number) < 0) e['parcel.declaredValue'] = 'positive'
   for (const k of ['lengthCm', 'widthCm', 'heightCm'] as const) {
     if (d.parcel[k].trim() && !positive(d.parcel[k])) e[`parcel.${k}`] = 'positive'
   }
@@ -98,6 +100,7 @@ export function toPacket(d: SendDraft) {
     designation: p.designation.trim(),
     description: p.description.trim() || undefined,
     weight: num(p.weightKg),
+    declaredValue: num(p.declaredValue),
     length: num(p.lengthCm),
     width: num(p.widthCm),
     height: num(p.heightCm),

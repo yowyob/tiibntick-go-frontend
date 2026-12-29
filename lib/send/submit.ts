@@ -1,6 +1,8 @@
 import { createAnnouncement, getAnnouncementById, getPlatformPrice, type AnnouncementCreationPayload, type PlatformPrice } from '@/services/announcementService'
 import { createDeliveryNeed, requiredVehicleFrom } from '@/services/deliveryNeedService'
+import { designationFields } from '@/lib/recipient'
 import type { SendDraft, SendMode } from './model'
+import { contactOf } from './validation'
 import { party, parcelTitle, toAddressDTO, toPacket, vehicleCsv, type RouteEstimate } from './payload'
 
 export interface SendResult {
@@ -71,7 +73,9 @@ export async function submitParcel(draft: SendDraft, ctx: { clientId?: string; r
       durationMinutes: route?.durationMinutes,
       targetRelayPointId: draft.relayId,
       sender: { firstName: sender.firstName, lastName: sender.lastName, phone: sender.phone },
-      recipient: { firstName: recipient.firstName, lastName: recipient.lastName, phone: recipient.phone },
+      recipient: { firstName: recipient.firstName, lastName: recipient.lastName, phone: recipient.phone, email: recipient.email },
+      // Mode du destinataire : seuls les champs que ce mode garde partent (le Core refuse un contact mal formé même ignoré).
+      recipientFields: designationFields(draft.designation, contactOf(draft.recipient), draft.recipient.place.country),
       pickupAddress,
       deliveryAddress,
       packet,

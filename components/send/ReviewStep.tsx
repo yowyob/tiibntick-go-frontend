@@ -11,6 +11,7 @@ import { Tag } from '@/components/ui/status'
 import { useT } from '@/context/I18nContext'
 import { errorStatus, errorText } from '@/lib/client/errors'
 import { countryName, regionName, type PaymentChoice, type PlaceDraft, type SendDraft, type StepId } from '@/lib/send/model'
+import { MODE_TRAITS, isRecipientCode, recipientCodeKey, revealAtToIso } from '@/lib/recipient'
 import { normalizePhone, type FieldErrors, type RouteEstimate } from '@/lib/send/payload'
 import { cn } from '@/lib/utils'
 import { SignaturePad } from './SignaturePad'
@@ -54,6 +55,7 @@ export function ReviewStep({
   const p = draft.parcel
   const missing = Object.keys(errors)
   const stepOf = (key: string): StepId => (key.startsWith('sender') ? 'sender' : key.startsWith('recipient') ? 'recipient' : key === 'mode' ? 'mode' : 'parcel')
+  const coded = submitError !== undefined ? recipientCodeKey(submitError) : null
   const uncertain = submitError !== undefined && (errorStatus(submitError) === 0 || (errorStatus(submitError) ?? 0) >= 500)
 
   return (
@@ -84,9 +86,25 @@ export function ReviewStep({
             <p className="text-mute">{place(s.place)}</p>
           </Row>
           <Row label={tr('send.steps.recipient')} onEdit={() => onEdit('recipient')}>
-            <p className="font-medium">{r.firstName} {r.lastName}</p>
-            <p className="text-mute">{normalizePhone(r.phone, r.place.country) || '—'}</p>
-            <p className="text-mute">{place(r.place)}</p>
+            {draft.mode === 'go' && draft.designation.mode ? (
+              <>
+                <p className="font-medium" data-testid="review-recipient-mode">{tr(`recipient.mode.${draft.designation.mode.toLowerCase()}.title`)}</p>
+                {draft.designation.mode === 'ACCOUNT' && draft.designation.account && <p className="text-mute">{draft.designation.account.displayName || tr('recipient.account.unnamed')}</p>}
+                {MODE_TRAITS[draft.designation.mode].names !== 'none' && (r.firstName.trim() || r.lastName.trim()) && <p className="text-mute">{r.firstName} {r.lastName}</p>}
+                {MODE_TRAITS[draft.designation.mode].contacts !== 'none' && (r.phone.trim() || r.email.trim()) && (
+                  <p className="text-mute">{[r.phone.trim() && normalizePhone(r.phone, r.place.country), r.email.trim()].filter(Boolean).join(' · ')}</p>
+                )}
+                {MODE_TRAITS[draft.designation.mode].gift && revealAtToIso(draft.designation.revealAt) && <p className="text-mute">{tr('recipient.review.reveal', { when: revealAtToIso(draft.designation.revealAt) })}</p>}
+                {MODE_TRAITS[draft.designation.mode].gift && draft.designation.giftMessage.trim() && <p className="text-mute">{tr('recipient.review.gift')}</p>}
+                <p className="text-mute">{place(r.place)}</p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium">{r.firstName} {r.lastName}</p>
+                <p className="text-mute">{normalizePhone(r.phone, r.place.country) || '—'}</p>
+                <p className="text-mute">{place(r.place)}</p>
+              </>
+            )}
           </Row>
           <Row label={tr('send.steps.parcel')} onEdit={() => onEdit('parcel')}>
             <p className="font-medium">{p.designation || '—'}</p>
@@ -133,8 +151,11 @@ export function ReviewStep({
           <TriangleAlert size={17} className="mt-0.5 shrink-0 text-bad" aria-hidden />
           <div className="min-w-0 text-[13.5px] leading-relaxed">
             <p className="font-medium text-ink">{tr('send.review.failed')}</p>
-            <p className="mt-0.5 break-words text-mute">{errorText(submitError, tr('send.review.failed_generic'))}</p>
+            <p className="mt-0.5 break-words text-mute" data-testid="review-submit-error">{coded ? tr(coded) : errorText(submitError, tr('send.review.failed_generic'))}</p>
             <p className="mt-1 text-mute">{uncertain ? tr('send.review.failed_uncertain') : tr('send.review.failed_kept')}</p>
+            {isRecipientCode(submitError) && (
+              <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => onEdit('recipient')}>{tr('recipient.review.fix')}</Button>
+            )}
           </div>
         </div>
       )}

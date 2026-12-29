@@ -7,16 +7,19 @@ import { openAuthedEventStream } from '@/lib/authedEventStream'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useToast } from '@/hooks/use-toast'
-import { Settings, LayoutDashboard, Megaphone, Truck, History, UserCircle, Wallet as WalletIcon, ScrollText, ShieldAlert, WandSparkles, ReceiptText } from 'lucide-react'
+import { Settings, LayoutDashboard, Megaphone, Truck, History, UserCircle, Wallet as WalletIcon, ScrollText, ShieldAlert, WandSparkles, ReceiptText, PackageCheck, MapPinned } from 'lucide-react'
 import { AppShell, type NavGroup } from '@/components/shell/AppShell'
 import { WalletPanel } from '@/components/wallet/WalletPanel'
 import { ProfileCard } from '@/components/profile/ProfileCard'
+import { IdentityCard } from '@/components/account/IdentityCard'
 import { activeStats, ratingLabel } from '@/lib/auth-mapper'
 import { withAuth } from '@/components/hoc/withAuth'
 import { useAuth } from '@/context/AuthContext'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getPublishedAnnouncements, getDeliveryPersonSubscriptions, AnnouncementResponseDTO, subscribeToAnnouncement } from '@/services/announcementService'
 import { DriverDeliveries } from '@/components/freelancer/DriverDeliveries'
+import { IncomingParcels } from '@/components/parcel/IncomingParcels'
+import { PlaceChangeInbox } from '@/components/freelancer/PlaceChangeInbox'
 import { DriverHistory } from '@/components/freelancer/DriverHistory'
 import { PoliciesPanel } from '@/components/freelancer/PoliciesPanel'
 import { VehiclePanel } from '@/components/freelancer/VehiclePanel'
@@ -38,7 +41,7 @@ export function FreelancerDashboard() {
   const searchParams = useSearchParams()
   const { toast } = useToast()
   const { user, logout, switchAccount, profiles } = useAuth() as any
-  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'annonces', 'livraisons', 'historique', 'politiques', 'tarifs', 'factures', 'portefeuille', 'support', 'profil', 'parametres'], 'accueil')
+  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'annonces', 'livraisons', 'demandes-lieu', 'a-recevoir', 'historique', 'politiques', 'tarifs', 'factures', 'portefeuille', 'support', 'profil', 'parametres'], 'accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
     trackingCode: searchParams.get('trackingCode') || undefined,
@@ -171,6 +174,8 @@ export function FreelancerDashboard() {
       { id: 'accueil', label: tr('user.dashboard'), short: tr('freelancer.accueil'), icon: LayoutDashboard },
       { id: 'annonces', label: tr('freelancer.annonces'), icon: Megaphone },
       { id: 'livraisons', label: tr('user.livraisons'), icon: Truck },
+      { id: 'demandes-lieu', label: tr('placechange.nav'), icon: MapPinned },
+      { id: 'a-recevoir', label: tr('incoming.nav'), icon: PackageCheck },
     ] },
     { id: 'records', items: [
       { id: 'historique', label: tr('user.historique'), icon: History },
@@ -252,6 +257,20 @@ export function FreelancerDashboard() {
             </>
           )}
 
+          {activeTab === 'demandes-lieu' && (
+            <>
+              <PageHeader title={t('placechange.nav')} description={t('placechange.courier.page_desc')} />
+              <PlaceChangeInbox />
+            </>
+          )}
+
+          {activeTab === 'a-recevoir' && (
+            <>
+              <PageHeader title={t('incoming.nav')} description={t('incoming.page_desc')} />
+              <IncomingParcels />
+            </>
+          )}
+
           {activeTab === 'historique' && (
             <>
               <PageHeader title={t('user.historique')} description={t('console.driver.history_desc')} />
@@ -270,6 +289,7 @@ export function FreelancerDashboard() {
             <div className="space-y-6">
               <PageHeader title={t('user.mon_profil')} description={t('console.profile_desc')} />
               <ProfileCard role="freelancer" />
+              <IdentityCard />
               <VehiclePanel />
             </div>
           )}

@@ -3,14 +3,35 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { updateLocation } from '@/services/deliveryPersonService';
+import { isTransportError } from '@/lib/offlineQueue';
+import { addPoint, activeDeliveryId, readTrail, writeTrail } from '@/lib/gpsTrail';
+import { loadSnapshot } from '@/lib/offlineSnapshots';
+import { offlineFor } from '@/lib/offlineRuntime';
+import type { DriverDelivery } from '@/services/deliveryLifecycle';
 
 const LOCATION_UPDATE_INTERVAL_MS = 15_000; // Minimum 15s between updates to avoid spamming
+
+/** Envoie la trace GPS gardée hors ligne, rattachée à la livraison en cours (lue dans la dernière liste connue). */
+async function flushTrail(userId: string, deliveryPersonId: string) {
+    const trail = readTrail(userId);
+    if (!trail.length) return;
+    const copy = await loadSnapshot<DriverDelivery[]>(userId, `driver-deliveries:${deliveryPersonId}`);
+    const deliveryId = copy ? activeDeliveryId(copy.data) : null;
+    if (!deliveryId) return; // pas de livraison en cours : la trace reste, elle expire seule au bout de 24 h
+    const o = offlineFor(userId);
+    if (await o.queueGps(deliveryId, trail)) {
+        writeTrail(userId, []);
+        void o.flush();
+    }
+}
 
 export default function LocationTracker() {
     const { user } = useAuth();
     const watchId = useRef<number | null>(null);
     const lastUpdateTime = useRef<number>(0);
     const retryTimeoutId = useRef<NodeJS.Timeout | null>(null);
+    const userIdRef = useRef<string | undefined>(undefined);
+    userIdRef.current = user?.id;
 
     const sendLocation = useCallback(async (latitude: number, longitude: number, deliveryPersonId: string) => {
         const now = Date.now();
@@ -20,11 +41,17 @@ export default function LocationTracker() {
         }
         lastUpdateTime.current = now;
 
+        const userId = userIdRef.current;
         try {
-            console.log(`Updating location for livreur ${deliveryPersonId}: ${latitude}, ${longitude}`);
             await updateLocation(deliveryPersonId, latitude, longitude);
+            // Le réseau répond : la trace gardée pendant la coupure part au Core (une opération GPS_UPDATE de la livraison en cours).
+            if (userId) await flushTrail(userId, deliveryPersonId);
         } catch (error) {
-            console.error('Failed to update real-time location:', error);
+            if (userId && isTransportError(error)) {
+                writeTrail(userId, addPoint(readTrail(userId), { lat: latitude, lng: longitude, atMs: now }));
+            } else {
+                console.error('Failed to update real-time location:', error);
+            }
         }
     }, []);
 

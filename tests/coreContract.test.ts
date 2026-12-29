@@ -7,9 +7,11 @@ import path from 'node:path'
  * la spécification OpenAPI du Core (instantané `tests/fixtures/core-routes.json`, tiré de /v3/api-docs).
  * Pour rafraîchir : voir `scripts/refresh-core-contract.mjs`.
  */
-const spec: { paths: Record<string, string[]> } = JSON.parse(
+const fixture: { paths: Record<string, string[]>; unreleased?: { paths: Record<string, string[]> } } = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'fixtures/core-routes.json'), 'utf8'),
 )
+// Routes déjà écrites dans la branche du Core mais pas encore déployées (section retirée au prochain rafraîchissement).
+const spec = { paths: { ...fixture.paths, ...(fixture.unreleased?.paths ?? {}) } }
 
 const ROOT = path.join(__dirname, '..')
 const DIRS = ['services', 'components', 'app', 'lib', 'hooks', 'context']

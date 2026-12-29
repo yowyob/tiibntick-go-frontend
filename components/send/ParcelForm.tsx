@@ -48,6 +48,9 @@ export function ParcelForm({ value, onChange, errors }: { value: ParcelDraft; on
         <Field label={tr('send.parcel.weight')} required error={err('weightKg')}>
           <Input inputMode="decimal" value={value.weightKg} onChange={(e) => set({ weightKg: e.target.value })} placeholder="2,5" />
         </Field>
+        <Field label={tr('send.parcel.declared_value')} error={err('declaredValue')} hint={tr('send.parcel.declared_value_hint')}>
+          <Input inputMode="decimal" value={value.declaredValue} onChange={(e) => set({ declaredValue: e.target.value })} placeholder="50000" />
+        </Field>
         <div className="grid grid-cols-3 gap-2 sm:col-span-1">
           <Field label={tr('send.parcel.length')} error={err('lengthCm')}>
             <Input inputMode="decimal" value={value.lengthCm} onChange={(e) => set({ lengthCm: e.target.value })} />

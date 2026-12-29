@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { AlertCircle, Check, CheckCheck, Clock, CornerUpLeft, Flag, MessageSquare, MoreHorizontal, Paperclip, Pencil, Pin, RotateCcw, SmilePlus, Trash2, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { EASE } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import {
   reactionList,
   receiptOf,
   snippet,
+  systemText,
   timeLabel,
   type ChatAttachment,
   type ChatErrorKey,
@@ -24,6 +25,9 @@ import {
   type ViewMessage,
 } from '@/lib/chat'
 import { cn } from '@/lib/utils'
+
+const roleLabel = (userType: string, t: (key: string) => string) =>
+  userType === 'LIVREUR' ? t('chat.role.courier') : userType === 'RECIPIENT' ? t('chat.role.recipient') : userType === 'RELAY' ? t('chat.role.relay') : t('chat.role.client')
 
 /** Points animés « est en train d'écrire ». */
 export function TypingDots({ name }: { name: string }) {
@@ -84,7 +88,7 @@ export interface MessageActions {
 
 const iconBtn = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11.5px] text-mute transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2'
 
-function Bubble({ m, mine, first, last, locale, all, actions, onRetry, onDiscard }: {
+function Bubble({ m, mine, first, last, locale, all, actions, renderCode, onRetry, onDiscard }: {
   m: ViewMessage
   mine: boolean
   first: boolean
@@ -92,6 +96,7 @@ function Bubble({ m, mine, first, last, locale, all, actions, onRetry, onDiscard
   locale: string
   all: ViewMessage[]
   actions?: MessageActions
+  renderCode?: (m: ViewMessage, mine: boolean) => ReactNode
   onRetry?: (clientKey: string) => void
   onDiscard?: (clientKey: string) => void
 }) {
@@ -105,6 +110,16 @@ function Bubble({ m, mine, first, last, locale, all, actions, onRetry, onDiscard
   const quoted = m.replyToId ? all.find((x) => x.id === m.replyToId) : undefined
   const reactions = reactionList(m)
   const interactive = !!actions && m.state === 'sent' && !m.removed
+
+  // Un code de remise n'est jamais un texte : sa bulle dédiée le garde masqué tant que la personne ne le demande pas.
+  if (m.kind === 'CODE' && renderCode) {
+    return (
+      <div className={cn('flex flex-col', mine ? 'items-end' : 'items-start')} data-testid="code-message">
+        <div className="max-w-[92%]">{renderCode(m, mine)}</div>
+        <span className="mt-0.5 px-1 text-[10px] text-faint tnum">{timeLabel(m.createdAt, locale)}</span>
+      </div>
+    )
+  }
 
   return (
     <motion.div
@@ -248,6 +263,11 @@ export interface ChatThreadViewProps {
   loadError?: ChatErrorKey | null
   onReload?: () => void
   now?: Date
+  /** Bulle d'un message `CODE` (messagerie du colis) ; sans elle un tel message s'affiche comme un texte. */
+  renderCode?: (m: ViewMessage, mine: boolean) => ReactNode
+  /** Textes de l'état vide quand la conversation n'est pas une négociation. */
+  emptyTitle?: string
+  emptyHint?: string
   /** Actions de `tnt-chat-core` sur les messages ; sans elles la conversation est en lecture seule. */
   actions?: MessageActions
   onRetry?: (clientKey: string) => void
@@ -255,7 +275,7 @@ export interface ChatThreadViewProps {
 }
 
 /** Conversation : séparateurs de jour, séries de messages par auteur, accusés, saisie en cours. */
-export function ChatThreadView({ messages, me, peerName, peerTyping, loading, loadError, onReload, now, actions, onRetry, onDiscard }: ChatThreadViewProps) {
+export function ChatThreadView({ messages, me, peerName, peerTyping, loading, loadError, onReload, now, actions, renderCode, emptyTitle, emptyHint, onRetry, onDiscard }: ChatThreadViewProps) {
   const t = useT()
   const { language } = useI18n()
   if (loading && messages.length === 0) {
@@ -284,8 +304,8 @@ export function ChatThreadView({ messages, me, peerName, peerTyping, loading, lo
         <div className="flex h-12 w-12 items-center justify-center rounded-full border border-accent/30 bg-accent-soft">
           <MessageSquare className="h-6 w-6 text-accent-strong" />
         </div>
-        <p className="text-sm font-semibold text-ink">{t('chat.chatthreadview.commencez_la_negociation')}</p>
-        <p className="text-xs text-mute">{t('chat.chatthreadview.proposez_un_prix_un_horaire', { peerName })}</p>
+        <p className="text-sm font-semibold text-ink">{emptyTitle ?? t('chat.chatthreadview.commencez_la_negociation')}</p>
+        <p className="text-xs text-mute">{emptyHint ?? t('chat.chatthreadview.proposez_un_prix_un_horaire', { peerName })}</p>
       </div>
     )
   }
@@ -298,6 +318,8 @@ export function ChatThreadView({ messages, me, peerName, peerTyping, loading, lo
           <div key={item.key} className="flex justify-center py-1" data-testid="day-separator">
             <span className="rounded-full border border-hair bg-sunken px-3 py-0.5 text-[11px] font-medium capitalize text-mute">{item.label}</span>
           </div>
+        ) : item.kind === 'system' ? (
+          <p key={item.key} data-testid="system-message" className="px-3 py-0.5 text-center text-[11.5px] italic text-mute">{systemText(item.message.content)}</p>
         ) : (
           <div key={item.key} className={cn('flex items-end gap-2', item.run.mine && 'flex-row-reverse')} data-testid="message-run">
             {!item.run.mine && <Avatar run={item.run} />}
@@ -306,11 +328,11 @@ export function ChatThreadView({ messages, me, peerName, peerTyping, loading, lo
                 <p className="px-1 text-[11px] font-semibold text-mute">
                   {displayName(item.run.sender)}
                   {' · '}
-                  {item.run.sender.userType === 'LIVREUR' ? t('chat.role.courier') : t('chat.role.client')}
+                  {roleLabel(item.run.sender.userType, t)}
                 </p>
               )}
               {item.run.messages.map((m, i) => (
-                <Bubble key={m.clientKey ?? m.id} m={m} mine={item.run.mine} first={i === 0} last={i === item.run.messages.length - 1} locale={language} all={messages} actions={actions} onRetry={onRetry} onDiscard={onDiscard} />
+                <Bubble key={m.clientKey ?? m.id} m={m} mine={item.run.mine} first={i === 0} last={i === item.run.messages.length - 1} locale={language} all={messages} actions={actions} renderCode={renderCode} onRetry={onRetry} onDiscard={onDiscard} />
               ))}
             </div>
           </div>

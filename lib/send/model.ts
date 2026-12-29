@@ -1,4 +1,5 @@
 import { CENTRAL_AFRICA_COUNTRIES, ALL_DIAL_CODES } from '@/lib/centralAfricaData'
+import type { RecipientDesignation } from '@/lib/recipient'
 
 /**
  * « Envoyer un colis » : un seul parcours, deux manières de trouver le livreur (modes d'une annonce, pas des comptes) :
@@ -39,6 +40,8 @@ export interface ParcelDraft {
   designation: string
   description: string
   weightKg: string
+  /** Valeur déclarée (XAF), facultative ; au-delà d'un seuil réglé par l'administrateur, une identité vérifiée est exigée. */
+  declaredValue: string
   lengthCm: string
   widthCm: string
   heightCm: string
@@ -53,6 +56,8 @@ export interface SendDraft {
   mode: SendMode | null
   sender: PartyDraft
   recipient: PartyDraft
+  /** Mode du destinataire (mode Go seulement : le Core ne connaît pas de mode pour une annonce Freelancer). */
+  designation: RecipientDesignation
   parcel: ParcelDraft
   relayId?: string
   payment: PaymentChoice
@@ -71,13 +76,16 @@ export const emptyPlace = (country = 'cameroun'): PlaceDraft => {
 export const emptyParty = (country?: string): PartyDraft => ({ firstName: '', lastName: '', phone: '', email: '', place: emptyPlace(country) })
 
 export const emptyParcel = (): ParcelDraft => ({
-  designation: '', description: '', weightKg: '', lengthCm: '', widthCm: '', heightCm: '', fragile: false, perishable: false, photo: null, vehicles: [],
+  designation: '', description: '', weightKg: '', declaredValue: '', lengthCm: '', widthCm: '', heightCm: '', fragile: false, perishable: false, photo: null, vehicles: [],
 })
 
-export const emptyDraft = (country?: string): SendDraft => ({
+export const emptyDesignationDraft = (language: 'fr' | 'en' = 'fr'): RecipientDesignation => ({ mode: null, account: null, revealAt: '', giftMessage: '', language })
+
+export const emptyDraft = (country?: string, language: 'fr' | 'en' = 'fr'): SendDraft => ({
   mode: null,
   sender: emptyParty(country),
   recipient: emptyParty(country),
+  designation: emptyDesignationDraft(language),
   parcel: emptyParcel(),
   payment: 'cash',
   signature: null,

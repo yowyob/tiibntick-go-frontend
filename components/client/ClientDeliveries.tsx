@@ -21,6 +21,7 @@ import { getDeliveryByAnnouncementId } from '@/services/deliveryService'
 import { PaymentChallenge, PaymentStatus, confirmPayment, getPaymentStatus, paymentView, startPayment } from '@/services/deliveryPaymentService'
 import { getMyWallet } from '@/services/walletService'
 import { ConfirmCodeStep } from '@/components/wallet/ConfirmCodeStep'
+import { ParcelChatButton } from '@/components/parcel/ParcelChatButton'
 
 const fmt = (n?: number | null) => (n == null ? '0' : Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '))
 
@@ -168,6 +169,7 @@ export function ClientDeliveries({ clientId, mode, onPublish, onOpenWallet }: Pr
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Button asChild size="sm" variant="outline"><Link href={`/delivery/${a.id}/tracking`}><Navigation className="w-4 h-4 mr-2" />{t('client.clientdeliveries.suivre')}</Link></Button>
                     {view.canPay && <Button size="sm" className="bg-primary hover:bg-primary/90 text-white" onClick={() => openPay(row)}><CreditCard className="w-4 h-4 mr-2" />{t('client.clientdeliveries.payer_fcfa', { value: fmt(d?.tarif ?? a.finalAmount ?? a.amount) })}</Button>}
+                    {d && !delivered && <ParcelChatButton parcelId={d.id} />}
                     {delivered && <Button asChild size="sm" variant="outline"><Link href={`/delivery/${a.id}/rating?role=client`}><Star className="w-4 h-4 mr-2" />{t('client.clientdeliveries.noter_le_livreur')}</Link></Button>}
                   </div>
                 </CardContent>

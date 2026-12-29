@@ -63,6 +63,8 @@ export interface AnnouncementResponseDTO {
     designation: string
     weight?: number
     height?: number
+    /** Valeur déclarée (devise de la plateforme) ; facultative. */
+    declaredValue?: number
   }
   distance?: number
   duration?: number

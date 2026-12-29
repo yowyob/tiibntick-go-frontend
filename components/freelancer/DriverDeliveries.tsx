@@ -6,6 +6,8 @@ import { translate } from '@/lib/i18n/global'
 import { CopyCode } from '@/components/ui/copy-code'
 import { useT } from '@/context/I18nContext'
 import { useCallback, useEffect, useState } from 'react'
+import { ParcelChatButton } from '@/components/parcel/ParcelChatButton'
+import { blockKey, codeKindLabel, forgetBlock, formatCountdown, handoverProblemKey, readHandoverProblem, rememberBlock, remainingBlockSeconds } from '@/lib/parcelCodes'
 import { AlertTriangle, CheckCircle2, CloudOff, Image as ImageIcon, Loader2, MapPin, Navigation, Package, Phone, RefreshCw, ShieldAlert, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +38,7 @@ import { useOfflineQueue } from '@/components/freelancer/useOfflineQueue'
 import { DeliveryProofsGallery } from '@/components/freelancer/DeliveryProofsGallery'
 import { DriverPaymentAction } from '@/components/payment/DriverPaymentAction'
 import { CashRemitPanel } from '@/components/freelancer/CashRemitPanel'
+import { CashClosurePanel } from '@/components/freelancer/CashClosurePanel'
 import { InvitationsPanel } from '@/components/freelancer/InvitationsPanel'
 import { onNewNotifications } from '@/lib/inboxEvents'
 import { EmptyState } from '@/components/ui/layout'
@@ -68,6 +71,10 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
   const [busyId, setBusyId] = useState<string | null>(null)
   const [codeDialog, setCodeDialog] = useState<{ item: DriverDelivery; step: DriverStep } | null>(null)
   const [code, setCode] = useState('')
+  /** Refus du Core pour le code saisi (clé de traduction) : dit dans la fenêtre, la saisie reste, rien n'est rejoué. */
+  const [codeProblem, setCodeProblem] = useState<string | null>(null)
+  /** Secondes restantes d'un blocage après trop d'essais (0 = pas bloqué). */
+  const [blockedLeft, setBlockedLeft] = useState(0)
   const [reason, setReason] = useState<string>(ATTEMPT_FAILURE_REASONS[0])
   const [proofs, setProofs] = useState<ProofFile[]>([])
   const [proofsOpen, setProofsOpen] = useState<string | null>(null)
@@ -119,8 +126,10 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
           description: r.proofsPending ? tr('freelancer.driverdeliveries.statut_mis_a_jour_preuve', { proofsPending: r.proofsPending }) : tr('freelancer.driverdeliveries.statut_mis_a_jour'),
         })
       }
+      if (step.codeKind) forgetBlock(blockKey(item.delivery.id, step.codeKind))
       setCodeDialog(null)
       setCode('')
+      setCodeProblem(null)
       setReason(ATTEMPT_FAILURE_REASONS[0])
       setProofs([])
       if (!r.queued) {
@@ -129,8 +138,19 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
       }
       void offline.flushNow()
     } catch (e: any) {
+      const problem = step.needsCode ? readHandoverProblem(e, { codeSent: !!confirmationCode }) : null
+      if (problem) {
+        // Un refus de code se lit dans la fenêtre de saisie, à côté du champ ; la saisie est conservée.
+        setCodeProblem(handoverProblemKey(problem))
+        if (problem.kind === 'BLOCKED' && step.codeKind) {
+          rememberBlock(blockKey(item.delivery.id, step.codeKind), problem.retryAfterSeconds)
+          setBlockedLeft(remainingBlockSeconds(blockKey(item.delivery.id, step.codeKind)))
+        }
+        return
+      }
       const status = e?.response?.status
       const description =
+        e?.name === 'ProofVaultDeclinedError' ? e.message :
         status === 403 ? tr('freelancer.driverdeliveries.cette_livraison_ne_vous_est') :
         status === 400 && !e?.response?.data ? tr('freelancer.driverdeliveries.le_core_a_refuse_ce') :
         coreErrorMessage(e)
@@ -141,9 +161,27 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
   }
 
   const onStep = (item: DriverDelivery, step: DriverStep) => {
-    if (step.needsCode || step.needsReason || proofSlotsFor(step.to).length > 0) { setCode(''); setReason(ATTEMPT_FAILURE_REASONS[0]); setProofs([]); setCodeDialog({ item, step }) }
+    if (step.needsCode || step.needsReason || proofSlotsFor(step.to).length > 0) {
+      setCode(''); setCodeProblem(null); setReason(ATTEMPT_FAILURE_REASONS[0]); setProofs([])
+      const left = step.codeKind ? remainingBlockSeconds(blockKey(item.delivery.id, step.codeKind)) : 0
+      setBlockedLeft(left)
+      if (left > 0) setCodeProblem('parcel.handover.err_blocked') // un blocage encore actif se retrouve à la réouverture
+      setCodeDialog({ item, step })
+    }
     else apply(item, step)
   }
+
+  // Compte à rebours d'un blocage : une seconde à la fois, jusqu'à la levée.
+  useEffect(() => {
+    if (blockedLeft <= 0 || !codeDialog?.step.codeKind) return
+    const key = blockKey(codeDialog.item.delivery.id, codeDialog.step.codeKind)
+    const timer = setInterval(() => {
+      const left = remainingBlockSeconds(key)
+      setBlockedLeft(left)
+      if (left === 0) setCodeProblem(null)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [blockedLeft > 0, codeDialog])
 
   if (!freelancerId) {
     return <p className="text-sm text-muted-foreground py-12 text-center">{t('freelancer.driverdeliveries.votre_profil_livreur_n_est')}</p>
@@ -162,6 +200,7 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
       )}
       <InvitationsPanel onAccepted={onChanged} />
       <CashRemitPanel onChanged={onChanged} />
+      <CashClosurePanel onChanged={onChanged} />
       <PoolingLink />
       <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
@@ -199,7 +238,7 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
                       {delivery.trackingCode && <div className="mt-1 flex flex-wrap items-center gap-2"><CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" /><TrackLink code={delivery.trackingCode} /></div>}
                     </div>
                     <Badge variant="outline" className="bg-accent-soft text-accent-strong border-accent/40 shrink-0">
-                      {queuedLocally ? <CloudOff className="w-3 h-3 mr-1" /> : <Package className="w-3 h-3 mr-1" />}{STATUS_LABEL[shownStatus] ?? shownStatus}{queuedLocally && ' · en attente'}
+                      {queuedLocally ? <CloudOff className="w-3 h-3 mr-1" /> : <Package className="w-3 h-3 mr-1" />}{STATUS_LABEL[shownStatus] ?? shownStatus}{queuedLocally && ` · ${t('admin.en_attente')}`}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -231,6 +270,7 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
                         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CheckCircle2 className="w-4 h-4 mr-2" />{step.label}</>}
                       </Button>
                     ))}
+                    <ParcelChatButton parcelId={delivery.id} />
                     <Button size="sm" variant="outline" onClick={() => setProofsOpen(proofsOpen === delivery.id ? null : delivery.id)}><ImageIcon className="w-4 h-4 mr-2" />{t('app.preuves')}</Button>
                     <Button size="sm" variant="outline" onClick={() => onSupport('incident', delivery.id)}><AlertTriangle className="w-4 h-4 mr-2" />{t('app.incident_2')}</Button>
                     <Button size="sm" variant="outline" onClick={() => onSupport('dispute', delivery.id)}><ShieldAlert className="w-4 h-4 mr-2" />{t('freelancer.driverdeliveries.litige')}</Button>
@@ -243,23 +283,32 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
         </div>
       )}
 
-      <Dialog open={!!codeDialog} onOpenChange={(o) => { if (!o) { setCodeDialog(null); setCode(''); setProofs([]) } }}>
+      <Dialog open={!!codeDialog} onOpenChange={(o) => { if (!o) { setCodeDialog(null); setCode(''); setCodeProblem(null); setProofs([]) } }}>
         <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{codeDialog?.step.needsReason ? tr('services.deliverylifecycle.attempt_dialog_title') : codeDialog?.step.needsCode ? tr('wallet.confirmcodestep.code_de_confirmation') : codeDialog?.step.label}</DialogTitle>
+            <DialogTitle>{codeDialog?.step.needsReason ? tr('services.deliverylifecycle.attempt_dialog_title') : codeDialog?.step.needsCode ? (codeDialog.step.codeKind ? codeKindLabel(codeDialog.step.codeKind) : tr('wallet.confirmcodestep.code_de_confirmation')) : codeDialog?.step.label}</DialogTitle>
             <DialogDescription>
               {codeDialog?.step.needsReason
                 ? tr('services.deliverylifecycle.attempt_dialog_description')
                 : codeDialog?.step.needsCode
-                ? `${tr('freelancer.driverdeliveries.ask_code', { from: codeDialog.step.codeFrom })}${!offline.online ? ` ${tr('freelancer.driverdeliveries.ask_code_offline')}` : ''}`
+                ? `${codeDialog.step.codeKind ? tr(`parcel.handover.ask_${codeDialog.step.codeKind.toLowerCase()}`) : tr('freelancer.driverdeliveries.ask_code', { from: codeDialog.step.codeFrom })}${!offline.online ? ` ${tr('freelancer.driverdeliveries.ask_code_offline')}` : ''}`
                 : tr('freelancer.driverdeliveries.ajoutez_des_preuves_si_vous')}
             </DialogDescription>
           </DialogHeader>
           {codeDialog?.step.needsCode && (
             <div className="space-y-2 py-2">
-              <Label htmlFor="confirm-code">{t('freelancer.driverdeliveries.code')}</Label>
-              <Input id="confirm-code" inputMode="numeric" maxLength={6} placeholder="••••••" value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="text-center tracking-[0.5em] text-lg" />
+              <Label htmlFor="confirm-code">{codeDialog.step.codeKind ? codeKindLabel(codeDialog.step.codeKind) : t('freelancer.driverdeliveries.code')}</Label>
+              <Input id="confirm-code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="••••••" value={code}
+                aria-invalid={!!codeProblem} aria-describedby={codeProblem ? 'confirm-code-problem' : undefined}
+                disabled={blockedLeft > 0}
+                onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); if (codeProblem && blockedLeft === 0) setCodeProblem(null) }} className="text-center tracking-[0.5em] text-lg" />
+              {codeProblem && (
+                <div id="confirm-code-problem" className="space-y-1 rounded-lg border border-bad/25 bg-bad/5 px-3 py-2 text-[13px] text-ink">
+                  {/* Seul le refus est annoncé ; le décompte change chaque seconde et ne doit pas être relu à chaque fois. */}
+                  <p role="alert">{t(codeProblem)}</p>
+                  {blockedLeft > 0 && <p role="timer" aria-live="off" className="font-mono tnum" data-testid="block-countdown">{t('parcel.handover.retry_in', { time: formatCountdown(blockedLeft) })}</p>}
+                </div>
+              )}
             </div>
           )}
           {codeDialog?.step.needsReason && (
@@ -278,8 +327,8 @@ export function DriverDeliveries({ freelancerId, userId, onGoToAnnouncements, on
           )}
           {codeDialog && <ProofCapture status={codeDialog.step.to} value={proofs} onChange={setProofs} />}
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setCodeDialog(null); setCode(''); setProofs([]) }}>{t('admin.annuler')}</Button>
-            <Button className="bg-primary hover:bg-primary/90 text-white" disabled={(!!codeDialog?.step.needsCode && code.length !== 6) || !!busyId}
+            <Button variant="outline" onClick={() => { setCodeDialog(null); setCode(''); setCodeProblem(null); setProofs([]) }}>{t('admin.annuler')}</Button>
+            <Button className="bg-primary hover:bg-primary/90 text-white" disabled={(!!codeDialog?.step.needsCode && code.length !== 6) || !!busyId || blockedLeft > 0}
               onClick={() => codeDialog && apply(codeDialog.item, codeDialog.step, code, reason)}>
               {busyId ? <Loader2 className="w-4 h-4 animate-spin" /> : tr('expedition.signaturestep.valider')}
             </Button>

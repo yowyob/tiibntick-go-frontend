@@ -80,3 +80,22 @@ describe('ChatThreadView', () => {
     expect(render({ messages: list, me: 'c1', peerName: 'Jo', loadError: 'chat.err.offline' })).not.toContain('chat-error')
   })
 })
+
+describe('ChatThreadView : traces de la plateforme', () => {
+  const trace = (content: string) => ({ ...m('s1', client, content, '2026-12-24T10:00:00Z'), kind: 'SYSTEM' as const, state: 'sent' as const })
+
+  it('la trace d’envoi de code, écrite en français par le Core, se lit dans la langue de la personne', async () => {
+    const en = (await import('@/locales/en.json')).default
+    const html = renderToStaticMarkup(createElement(I18nProvider, { initialLanguage: 'en', initialBundle: en as any } as any,
+      createElement(ChatThreadView, { messages: [trace('Code de livraison transmis par la plateforme.')], me: 'c1', peerName: 'Jo' })))
+    expect(html).toContain('Delivery code passed on by the platform.')
+    expect(html).not.toContain('transmis par la plateforme')
+  })
+
+  it('en français elle reste telle quelle, et une autre trace n’est jamais modifiée', () => {
+    const fr1 = render({ messages: [trace('Code de sortie transmis par la plateforme.')], me: 'c1', peerName: 'Jo' })
+    expect(fr1).toContain('Code de sortie transmis par la plateforme.')
+    const other = render({ messages: [trace('La conversation est close.')], me: 'c1', peerName: 'Jo' })
+    expect(other).toContain('La conversation est close.')
+  })
+})

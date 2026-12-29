@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createMemoryStore, enqueueStatus, flushQueue, isStuck, isTransportError, MAX_ATTEMPTS, opTypeFor,
+  createMemoryStore, enqueueStatus, flushQueue, isStuck, isTransportError, MAX_ATTEMPTS, opTypeFor, scrubCodes, PROOF_TTL_MS,
   pending, pendingLabel, summaryMessage, toPushRequest, type FlushDeps, type LocalProof,
 } from '@/lib/offlineQueue'
 
@@ -184,5 +184,27 @@ describe('étapes du cycle du Core en file hors ligne', () => {
     expect([hub, out, fail].map((o) => o.type)).toEqual(['HUB_DEPOSIT', 'MISSION_STATUS_UPDATE', 'MISSION_STATUS_UPDATE'])
     expect(hub.payload).toMatchObject({ status: 'AT_RELAY_HUB', relayPointId: 'R1' })
     expect(fail.payload).toMatchObject({ status: 'DELIVERY_ATTEMPT_FAILED', reason: 'CLIENT_ABSENT_AT_DELIVERY' })
+  })
+})
+
+describe('scrubCodes : un code de remise ne reste pas sur l’appareil sans raison', () => {
+  it('efface le code des opérations abandonnées ou plus vieilles que 72 h, garde le reste', async () => {
+    const store = createMemoryStore()
+    const now = 10 * PROOF_TTL_MS
+    const fresh = await enqueueStatus(store, { deliveryId: 'D1', status: 'PICKED_UP', confirmationCode: '111111', newId: id, now: now - 1000 })
+    const old = await enqueueStatus(store, { deliveryId: 'D1', status: 'DELIVERED', confirmationCode: '222222', newId: id, now: now - PROOF_TTL_MS - 1 })
+    const stuck = await enqueueStatus(store, { deliveryId: 'D2', status: 'DELIVERED', confirmationCode: '333333', newId: id, now: now - 1000 })
+    await store.put({ ...stuck, attempts: MAX_ATTEMPTS })
+    const noCode = await enqueueStatus(store, { deliveryId: 'D1', status: 'IN_TRANSIT', newId: id, now: now - PROOF_TTL_MS - 5 })
+
+    expect(await scrubCodes(store, now)).toBe(2)
+    const all = await store.all()
+    const byId = (i: string) => all.find((o) => o.id === i)!
+    expect(byId(fresh.id).payload.confirmationCode).toBe('111111')
+    expect(byId(old.id).payload.confirmationCode).toBeUndefined()
+    expect(byId(stuck.id).payload.confirmationCode).toBeUndefined()
+    expect(byId(old.id).payload.status).toBe('DELIVERED')
+    expect(byId(noCode.id).lastError).toBeUndefined()
+    expect(await scrubCodes(store, now)).toBe(0) // répétable
   })
 })

@@ -11,7 +11,7 @@ import { PlaceFields } from './PlaceFields'
 
 /** Une personne (expéditeur ou destinataire) : identité, téléphone, e-mail facultatif, adresse. */
 export function PartyForm({
-  value, onChange, errors, prefix, clientId, canPickContact, near,
+  value, onChange, errors, prefix, clientId, canPickContact, near, emailHint,
 }: {
   value: PartyDraft
   onChange: (p: PartyDraft) => void
@@ -21,6 +21,8 @@ export function PartyForm({
   canPickContact?: boolean
   /** Position de l'autre partie : un champ « rue » vide propose les lieux proches. */
   near?: { lat: number; lon: number }
+  /** Remplace l'aide du champ e-mail (ex. : le destinataire retrouve son colis avec l'adresse de son compte). */
+  emailHint?: string
 }) {
   const tr = useT()
   const err = (k: string) => (errors[`${prefix}.${k}`] ? tr(`send.errors.${errors[`${prefix}.${k}`]}`) : undefined)
@@ -45,7 +47,7 @@ export function PartyForm({
         <Field label={tr('send.party.phone')} required error={err('phone')} hint={tr('send.party.phone_hint', { dial: dialCodeOf(value.place.country) })}>
           <Input type="tel" inputMode="tel" autoComplete={prefix === 'sender' ? 'tel' : 'off'} value={value.phone} onChange={(e) => set({ phone: e.target.value })} placeholder={`${dialCodeOf(value.place.country)} …`} />
         </Field>
-        <Field label={tr('send.party.email')} error={err('email')} hint={tr('send.party.email_hint')}>
+        <Field label={tr('send.party.email')} error={err('email')} hint={emailHint ?? tr('send.party.email_hint')}>
           <Input type="email" inputMode="email" autoComplete={prefix === 'sender' ? 'email' : 'off'} value={value.email} onChange={(e) => set({ email: e.target.value })} />
         </Field>
       </div>

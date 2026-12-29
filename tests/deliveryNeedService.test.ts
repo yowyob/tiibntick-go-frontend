@@ -38,6 +38,12 @@ describe('deliveryNeedService (besoin Go)', () => {
     expect(p).not.toHaveProperty('pricingMode')
   })
 
+  it('transmet l\'e-mail du destinataire rogné, et rien quand il est vide', () => {
+    expect(toNeedPayload({ ...base, recipient: { ...base.recipient, email: ' bob@example.org ' } }).recipientEmail).toBe('bob@example.org')
+    expect(toNeedPayload({ ...base, recipient: { ...base.recipient, email: '   ' } }).recipientEmail).toBeUndefined()
+    expect(toNeedPayload(base).recipientEmail).toBeUndefined()
+  })
+
   it('transmet le relais choisi et la durée de garde seulement ensemble', () => {
     expect(toNeedPayload({ ...base, targetRelayPointId: 'R1', requestedStorageDays: 5 })).toMatchObject({ targetRelayPointId: 'R1', requestedStorageDays: 5 })
     expect(toNeedPayload({ ...base, requestedStorageDays: 5 }).requestedStorageDays).toBeUndefined()

@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { LogOut, Menu, Send, Star, Users, X, type LucideIcon } from 'lucide-react'
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Send, Star, Users, X, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 
@@ -10,6 +10,7 @@ import { ProfileMenu } from '@/components/shell/ProfileMenu'
 import { AppLauncher } from '@/components/shell/AppLauncher'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import UserAvatar from '@/components/profile/UserAvatar'
+import { AccountNotice } from '@/components/account/AccountNotice'
 import { Brand } from '@/components/ui/brand'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -17,6 +18,7 @@ import { Tag } from '@/components/ui/status'
 import { useT } from '@/context/I18nContext'
 import { TabPane } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
+import { useSidebarCollapsed } from '@/lib/client/use-sidebar-collapsed'
 
 export type NavItem = { id: string; label: string; icon: LucideIcon; /** Libellé court pour la barre du bas. */ short?: string }
 export type NavGroup = { id: string; items: NavItem[] }
@@ -40,7 +42,7 @@ type Props = {
   children: ReactNode
 }
 
-function NavList({ groups, active, onSelect, onDone }: Pick<Props, 'groups' | 'active' | 'onSelect'> & { onDone?: () => void }) {
+function NavList({ groups, active, onSelect, onDone, collapsed = false }: Pick<Props, 'groups' | 'active' | 'onSelect'> & { onDone?: () => void; collapsed?: boolean }) {
   const uid = useId()
   return (
     <>
@@ -53,12 +55,14 @@ function NavList({ groups, active, onSelect, onDone }: Pick<Props, 'groups' | 'a
                 key={id}
                 type="button"
                 aria-current={on ? 'page' : undefined}
+                title={collapsed ? label : undefined}
+                aria-label={collapsed ? label : undefined}
                 onClick={() => { onSelect(id); onDone?.() }}
-                className={cn('relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors', on ? 'font-medium text-ink' : 'text-mute hover:bg-sunken hover:text-ink')}
+                className={cn('relative flex w-full items-center gap-3 rounded-lg py-2 text-left text-[13.5px] transition-colors', collapsed ? 'justify-center px-0' : 'px-3', on ? 'font-medium text-ink' : 'text-mute hover:bg-sunken hover:text-ink')}
               >
                 {on && <motion.span layoutId={`${uid}-nav`} className="absolute inset-0 rounded-lg bg-accent-soft" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-                <Icon size={17} className={cn('relative shrink-0', on && 'text-accent-strong')} aria-hidden />
-                <span className="relative min-w-0 truncate">{label}</span>
+                <Icon size={collapsed ? 19 : 17} className={cn('relative shrink-0', on && 'text-accent-strong')} aria-hidden />
+                {!collapsed && <span className="relative min-w-0 truncate">{label}</span>}
               </button>
             )
           })}
@@ -68,7 +72,8 @@ function NavList({ groups, active, onSelect, onDone }: Pick<Props, 'groups' | 'a
   )
 }
 
-function ProfileCard({ profile }: { profile: Props['profile'] }) {
+function ProfileCard({ profile, collapsed = false }: { profile: Props['profile']; collapsed?: boolean }) {
+  if (collapsed) return <div className="flex justify-center border-b border-hair py-3" title={profile.name}><UserAvatar className="size-9" /></div>
   return (
     <div className="flex items-center gap-3 border-b border-hair px-4 py-4">
       <UserAvatar className="size-10" />
@@ -90,6 +95,7 @@ function ProfileCard({ profile }: { profile: Props['profile'] }) {
 export function AppShell({ groups, active, onSelect, dock, profile, actorId, onLogout, onSwitchAccount, sendParcel, profileTab = 'profil', settingsTab = 'parametres', children }: Props) {
   const tr = useT()
   const [drawer, setDrawer] = useState(false)
+  const [collapsed, toggleSidebar] = useSidebarCollapsed()
   const all = groups.flatMap((g) => g.items)
   const dockItems = dock.map((id) => all.find((i) => i.id === id)).filter(Boolean) as NavItem[]
 
@@ -101,17 +107,17 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
     return () => mq.removeEventListener('change', on)
   }, [])
 
-  const logout = (
+  const logoutBlock = (collapsed: boolean) => (
     <div className="space-y-1">
       {onSwitchAccount && (
-        <Button type="button" variant="ghost" className="w-full justify-start" onClick={onSwitchAccount}>
+        <Button type="button" variant="ghost" className={cn('w-full', collapsed ? 'justify-center px-0' : 'justify-start')} onClick={onSwitchAccount} title={collapsed ? tr('shell.switch_account') : undefined} aria-label={tr('shell.switch_account')}>
           <Users />
-          {tr('shell.switch_account')}
+          {!collapsed && tr('shell.switch_account')}
         </Button>
       )}
-      <Button type="button" variant="ghost" className="w-full justify-start text-bad hover:bg-bad/10 hover:text-bad" onClick={onLogout}>
+      <Button type="button" variant="ghost" className={cn('w-full text-bad hover:bg-bad/10 hover:text-bad', collapsed ? 'justify-center px-0' : 'justify-start')} onClick={onLogout} title={collapsed ? tr('shell.logout') : undefined} aria-label={tr('shell.logout')}>
         <LogOut />
-        {tr('shell.logout')}
+        {!collapsed && tr('shell.logout')}
       </Button>
     </div>
   )
@@ -138,14 +144,21 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
       </header>
 
       <div className="flex flex-1">
-        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
-          <ProfileCard profile={profile} />
-          <nav aria-label={tr('shell.nav')} className="flex-1 p-3"><NavList groups={groups} active={active} onSelect={onSelect} /></nav>
-          <div className="border-t border-hair p-3">{logout}</div>
+        <aside className={cn('sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper transition-[width] duration-200 md:flex', collapsed ? 'w-16' : 'w-60')}>
+          <div className={cn('flex border-b border-hair', collapsed ? 'justify-center py-2' : 'justify-end px-3 py-2')}>
+            <Button type="button" variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-expanded={!collapsed}
+              aria-label={collapsed ? tr('shell.sidebar_expand') : tr('shell.sidebar_collapse')} title={collapsed ? tr('shell.sidebar_expand') : tr('shell.sidebar_collapse')}>
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+          </div>
+          <ProfileCard profile={profile} collapsed={collapsed} />
+          <nav aria-label={tr('shell.nav')} className={cn('flex-1', collapsed ? 'p-2' : 'p-3')}><NavList groups={groups} active={active} onSelect={onSelect} collapsed={collapsed} /></nav>
+          <div className={cn('border-t border-hair', collapsed ? 'p-2' : 'p-3')}>{logoutBlock(collapsed)}</div>
         </aside>
 
         <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 xl:px-10 md:pb-8">
           <span className="sr-only" role="status">{all.find((i) => i.id === active)?.label}</span>
+          <div className="mb-4 empty:hidden"><AccountNotice onVerifyIdentity={all.some((i) => i.id === 'profil') ? () => onSelect('profil') : undefined} /></div>
           <TabPane id={active}>{children}</TabPane>
         </main>
       </div>
@@ -177,7 +190,7 @@ export function AppShell({ groups, active, onSelect, dock, profile, actorId, onL
           <ProfileCard profile={profile} />
           <div className="border-b border-hair px-4 py-3 sm:hidden"><LanguageSwitcher /></div>
           <nav aria-label={tr('shell.nav')} className="flex-1 p-3"><NavList groups={groups} active={active} onSelect={onSelect} onDone={() => setDrawer(false)} /></nav>
-          <div className="border-t border-hair p-3">{logout}</div>
+          <div className="border-t border-hair p-3">{logoutBlock(false)}</div>
         </DialogContent>
       </Dialog>
     </div>

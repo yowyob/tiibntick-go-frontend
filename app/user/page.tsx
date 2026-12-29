@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
-import { ClipboardList, History, Truck, LayoutDashboard, MessageSquare, Plus, UserCircle, Settings, Contact, ShieldAlert, MapPin, Wallet as WalletIcon, ReceiptText, Package } from 'lucide-react'
+import { ClipboardList, History, Truck, LayoutDashboard, MessageSquare, Plus, UserCircle, Settings, Contact, ShieldAlert, MapPin, Wallet as WalletIcon, ReceiptText, Package, PackageCheck } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -35,6 +35,7 @@ import { ProfileCard } from '@/components/profile/ProfileCard'
 import { WalletPanel } from '@/components/wallet/WalletPanel'
 import { InvoicesPanel } from '@/components/billing/InvoicesPanel'
 import { ClientDeliveries } from '@/components/client/ClientDeliveries'
+import { IncomingParcels } from '@/components/parcel/IncomingParcels'
 import { ClientAnnouncementCard } from '@/components/client/ClientAnnouncementCard'
 import { ClientResponses, SubscriptionsDialog } from '@/components/client/ClientResponses'
 import { ContactsPanel } from '@/components/client/ContactsPanel'
@@ -50,7 +51,7 @@ export function GoLanding() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, logout, switchAccount, profiles } = useAuth()
-  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'missions', 'reponses', 'livraisons', 'historique', 'contacts', 'adresses', 'portefeuille', 'factures', 'support', 'profil', 'parametres'], 'accueil')
+  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'missions', 'reponses', 'livraisons', 'a-recevoir', 'historique', 'contacts', 'adresses', 'portefeuille', 'factures', 'support', 'profil', 'parametres'], 'accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
     trackingCode: searchParams.get('trackingCode') || undefined,
@@ -257,6 +258,7 @@ export function GoLanding() {
       { id: 'missions', label: t('user.mes_annonces'), short: tr('freelancer.annonces'), icon: ClipboardList },
       { id: 'reponses', label: t('user.reponses'), icon: MessageSquare },
       { id: 'livraisons', label: t('user.livraisons'), icon: Truck },
+      { id: 'a-recevoir', label: t('incoming.nav'), icon: PackageCheck },
       { id: 'historique', label: t('user.historique'), icon: History },
       { id: 'contacts', label: t('user.contacts'), icon: Contact },
       { id: 'adresses', label: t('user.adresses'), icon: MapPin },
@@ -379,6 +381,13 @@ export function GoLanding() {
             <>
               <PageHeader title={t('user.mes_livraisons')} description={t('user.suivez_vos_livraisons_en_cours')} />
               <ClientDeliveries clientId={user?.clientId} mode="active" onPublish={() => router.push('/send-parcel')} onOpenWallet={() => setActiveTab('portefeuille')} />
+            </>
+          )}
+
+          {activeTab === 'a-recevoir' && (
+            <>
+              <PageHeader title={t('incoming.nav')} description={t('incoming.page_desc')} />
+              <IncomingParcels />
             </>
           )}
 

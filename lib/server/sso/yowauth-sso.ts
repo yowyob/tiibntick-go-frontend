@@ -117,7 +117,7 @@ export async function handleCallback(
       code_verifier: pending.verifier,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(30_000),
   });
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
@@ -166,7 +166,7 @@ export async function listWorkContexts(config: YowAuthSsoConfig, accessToken: st
   const response = await fetch(new URL("/api/auth/me/contexts", config.kernelUrl), {
     headers: kernelHeaders(config, accessToken),
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(30_000),
   });
   const body = (await response.json().catch(() => ({}))) as { data?: { contexts?: WorkContext[] }; errorCode?: string };
   if (!response.ok) {
@@ -191,7 +191,7 @@ export async function switchWorkContext(
     headers: { ...kernelHeaders(config, accessToken), "Content-Type": "application/json" },
     body: JSON.stringify({ tenantId: choice.tenantId, organizationId: choice.organizationId, agencyId: choice.agencyId ?? null }),
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(30_000),
   });
   const body = (await response.json().catch(() => ({}))) as {
     data?: {

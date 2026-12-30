@@ -250,9 +250,9 @@ export function SendParcelWizard() {
         )}
         {step === 'sender' && <PartyForm prefix="sender" value={draft.sender} onChange={(sender) => change({ sender })} errors={shownErrors} />}
         {step === 'recipient' && draft.mode === 'go' && (
-          <RecipientStep draft={draft} onChange={change} errors={shownErrors} clientId={user.clientId} near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />
+          <RecipientStep draft={draft} onChange={change} errors={shownErrors} clientId={user.id} near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />
         )}
-        {step === 'recipient' && draft.mode !== 'go' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.clientId} canPickContact near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />}
+        {step === 'recipient' && draft.mode !== 'go' && <PartyForm prefix="recipient" value={draft.recipient} onChange={(recipient) => change({ recipient })} errors={shownErrors} clientId={user.id} canPickContact near={Number.isFinite(draft.sender.place.latitude) && Number.isFinite(draft.sender.place.longitude) ? { lat: draft.sender.place.latitude as number, lon: draft.sender.place.longitude as number } : undefined} />}
         {step === 'parcel' && <ParcelForm value={draft.parcel} onChange={(parcel) => change({ parcel })} errors={shownErrors} />}
         {step === 'review' && (
           <ReviewStep draft={draft} onChange={change} route={route} errors={shownErrors} onEdit={go} submitting={submitting} submitError={submitError} onSubmit={send} />

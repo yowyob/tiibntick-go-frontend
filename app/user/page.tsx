@@ -400,7 +400,7 @@ export function GoLanding() {
 
           {activeTab === 'adresses' && <AddressBook userKey={user?.clientId || user?.id || 'anon'} />}
 
-          {activeTab === 'contacts' && <ContactsPanel userId={user?.clientId || user?.id} />}
+          {activeTab === 'contacts' && <ContactsPanel userId={user?.id} />}
 
           {activeTab === 'parametres' && (
             <div className="w-full">

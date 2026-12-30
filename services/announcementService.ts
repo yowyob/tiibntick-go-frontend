@@ -150,9 +150,13 @@ export const getAnnouncementById = async (id: string): Promise<AnnouncementRespo
   return normalizeAnnouncement(response.data)
 }
 
+/**
+ * Annonces du client connecté. Le Core lit l'identité dans le jeton (`/mine`) : l'identifiant du profil client n'est pas
+ * celui du compte, et `/client/{id}` refuse (403) tout identifiant autre que celui du compte.
+ */
 export const getAnnouncementByClientId = async (clientId: string): Promise<AnnouncementResponseDTO[]> => {
   if (!clientId) return []
-  const response = await apiClient.get(`${API_URL}/client/${clientId}`)
+  const response = await apiClient.get(`${API_URL}/mine`)
   return normalizeList(response.data)
 }
 

@@ -7,7 +7,8 @@
     "dev": "next dev -p 3020",
     "dev:webpack": "next dev --webpack",
     "lint": "eslint .",
-    "start": "next start -p 3020",
+    "start": "next start",
+    "start:local": "next start -p 3020",
     "test": "vitest run"
   },
   "dependencies": {

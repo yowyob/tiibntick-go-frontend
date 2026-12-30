@@ -11,6 +11,7 @@ import { Settings, LayoutDashboard, Megaphone, Truck, History, UserCircle, Walle
 import { AppShell, type NavGroup } from '@/components/shell/AppShell'
 import { WalletPanel } from '@/components/wallet/WalletPanel'
 import { ProfileCard } from '@/components/profile/ProfileCard'
+import { DataRightsCard } from '@/components/account/DataRightsCard'
 import { IdentityCard } from '@/components/account/IdentityCard'
 import { activeStats, ratingLabel } from '@/lib/auth-mapper'
 import { withAuth } from '@/components/hoc/withAuth'
@@ -291,6 +292,7 @@ export function FreelancerDashboard() {
               <ProfileCard role="freelancer" />
               <IdentityCard />
               <VehiclePanel />
+              <DataRightsCard />
             </div>
           )}
 

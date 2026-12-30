@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/lib/axios', () => ({ default: client }))
 
-import { acceptTerms, getMyAccount, sendSupportMessage, submitIdentityDocument } from '@/services/accountService'
+import { acceptTerms, askDataRequest, downloadMyExport, getMyAccount, listMyDataRequests, sendSupportMessage, submitIdentityDocument } from '@/services/accountService'
 
 describe('accountService', () => {
   beforeEach(() => { client.get.mockReset(); client.post.mockReset() })
@@ -47,5 +47,16 @@ describe('accountService', () => {
     client.post.mockResolvedValueOnce({ data: {} })
     await expect(submitIdentityDocument(new File(['x'], 'a.png'), 'PASSPORT')).rejects.toThrow()
     expect(client.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('demande l’export ou l’effacement, liste mes demandes et télécharge l’export accepté', async () => {
+    client.post.mockResolvedValue({ data: { id: 'r1', kind: 'EXPORT', status: 'PENDING', overdue: false } })
+    expect(await askDataRequest('EXPORT')).toMatchObject({ id: 'r1', status: 'PENDING' })
+    expect(client.post).toHaveBeenCalledWith('/api/v1/users/me/data-requests', { kind: 'EXPORT' })
+    client.get.mockResolvedValueOnce({ data: [{ id: 'r1', kind: 'EXPORT', status: 'COMPLETED' }] })
+    expect(await listMyDataRequests()).toHaveLength(1)
+    client.get.mockResolvedValueOnce({ data: '{"userId":"u1"}' })
+    expect(await downloadMyExport('r1')).toBe('{"userId":"u1"}')
+    expect(client.get).toHaveBeenLastCalledWith('/api/v1/users/me/data-requests/r1/export', expect.objectContaining({ responseType: 'text' }))
   })
 })

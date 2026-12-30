@@ -51,6 +51,8 @@ export interface AnnouncementResponseDTO {
     type: string
     latitude?: number
     longitude?: number
+    /** Adresse telle que le Core l'a envoyée (renvoyée à l'identique lors d'une mise à jour). */
+    _core?: unknown
   }
   packet: {
     width: number
@@ -106,6 +108,30 @@ export function flattenAddress(raw: any): AnnouncementResponseDTO['pickupAddress
     type: raw.type ?? a.type ?? '',
     latitude: a.latitude ?? c.latitude ?? undefined,
     longitude: a.longitude ?? c.longitude ?? undefined,
+    ...(raw.address && typeof raw.address === 'object' ? { _core: raw } : {}),
+  }
+}
+
+/**
+ * Adresse au format que le Core LIT (`{ type, address: { street, quarter, city, … coordinates } }`). Une adresse à plat
+ * (celle de l'interface) fait refuser la mise à jour : « Unrecognized field "street" ». Quand l'adresse vient du Core
+ * on la renvoie telle quelle (rien n'est perdu : région, repère…) ; sinon on la reconstruit.
+ */
+export function toCoreAddress(addr: any): Record<string, unknown> | undefined {
+  if (!addr) return undefined
+  if (addr._core && typeof addr._core === 'object') return addr._core as Record<string, unknown>
+  if (addr.address && typeof addr.address === 'object') return addr
+  const hasCoords = Number.isFinite(addr.latitude) && Number.isFinite(addr.longitude)
+  return {
+    type: addr.type || undefined,
+    address: {
+      street: addr.street || undefined,
+      landmark: addr.description || undefined,
+      quarter: addr.district || undefined,
+      city: addr.city || undefined,
+      country: addr.country || undefined,
+      ...(hasCoords ? { coordinates: { latitude: addr.latitude, longitude: addr.longitude } } : {}),
+    },
   }
 }
 
@@ -228,11 +254,22 @@ export const publishAnnouncement = async (id: string): Promise<AnnouncementRespo
   return getAnnouncementById(id)
 }
 
+const PACKET_FIELDS = ['weight', 'width', 'height', 'length', 'fragile', 'description', 'photoPacket', 'isPerishable', 'thickness', 'designation', 'declaredValue'] as const
+
 export const updateAnnouncement = async (
   id: string,
   payload: Partial<AnnouncementCreationPayload>,
 ): Promise<AnnouncementResponseDTO> => {
   const body = toCoreAnnouncementPayload(payload as unknown as Record<string, unknown>)
+  const raw = payload as Record<string, any>
+  if (raw.pickupAddress) body.pickupAddress = toCoreAddress(raw.pickupAddress)
+  if (raw.deliveryAddress) body.deliveryAddress = toCoreAddress(raw.deliveryAddress)
+  // Le Core refuse tout champ qu'il ne connaît pas : le colis relu de sa réponse est réduit à ce qu'il accepte.
+  if (raw.packet && typeof raw.packet === 'object') {
+    const keep: Record<string, unknown> = {}
+    for (const k of PACKET_FIELDS) if (raw.packet[k] !== undefined && raw.packet[k] !== null) keep[k] = raw.packet[k]
+    body.packet = keep
+  }
   const response = await apiClient.put(`${API_URL}/${id}`, body)
   return normalizeAnnouncement(response.data)
 }

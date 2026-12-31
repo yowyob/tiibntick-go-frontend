@@ -1,4 +1,4 @@
-import { createAnnouncement, getAnnouncementById, getPlatformPrice, type AnnouncementCreationPayload, type PlatformPrice } from '@/services/announcementService'
+import { createAnnouncement, getAnnouncementById, type AnnouncementCreationPayload, type PlatformPrice } from '@/services/announcementService'
 import { createDeliveryNeed, requiredVehicleFrom } from '@/services/deliveryNeedService'
 import { designationFields } from '@/lib/recipient'
 import type { SendDraft, SendMode } from './model'
@@ -20,6 +20,20 @@ export interface SendResult {
 export class SendBlocked extends Error {
   constructor(public code: 'no_client_profile' | 'no_mode') {
     super(code)
+  }
+}
+
+/**
+ * Prix de l'annonce Go : le Core la publie à prix fixe (grille TiiBnTick, D-399), le montant est celui de l'annonce.
+ * `platform-price` est réservé au livreur (indication par véhicule) : un client y reçoit un refus.
+ */
+async function announcedPrice(announcementId: string): Promise<PlatformPrice | null> {
+  try {
+    const a = await getAnnouncementById(announcementId)
+    const amount = Number(a.amount)
+    return Number.isFinite(amount) && amount > 0 ? { announcementId, totalPrice: amount, currency: 'XAF' } : null
+  } catch {
+    return null
   }
 }
 
@@ -82,7 +96,7 @@ export async function submitParcel(draft: SendDraft, ctx: { clientId?: string; r
     })
     const announcementId = need.announcementId
     const trackingCode = announcementId ? await resolveTrackingCode(announcementId) : undefined
-    const price = announcementId ? await getPlatformPrice(announcementId) : null
+    const price = announcementId ? await announcedPrice(announcementId) : null
     return { mode: 'go', needId: need.id, announcementId, trackingCode, price }
   }
 

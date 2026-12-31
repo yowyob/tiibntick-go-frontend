@@ -25,7 +25,15 @@ export function describeToken(authorization: string | null | undefined, now: num
     const pick = (v: unknown) => (Array.isArray(v) ? v.join(',') : v == null ? '-' : String(v))
     const exp = typeof claims.exp === 'number' ? claims.exp : null
     const left = exp == null ? '?' : `${Math.round(exp - now / 1000)}s`
-    return `iss=${pick(claims.iss)} aud=${pick(claims.aud)} azp=${pick(claims.azp ?? claims.client_id)} typ=${pick(claims.typ ?? claims.token_type)} tid=${pick(claims.tid)} expiresIn=${left}`
+    // Taille du jeton et des deux plus gros blocs (nom + nombre de caractères, jamais la valeur) : un jeton trop gros
+    // fait refuser l'appel (431) par le service cartographique.
+    const sizes = Object.entries(claims as Record<string, unknown>)
+      .map(([k, v]) => [k, JSON.stringify(v ?? '').length] as const)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([k, n]) => `${k}:${n}`)
+      .join(',')
+    return `iss=${pick(claims.iss)} aud=${pick(claims.aud)} azp=${pick(claims.azp ?? claims.client_id)} typ=${pick(claims.typ ?? claims.token_type)} tid=${pick(claims.tid)} expiresIn=${left} len=${raw.length} biggest=${sizes}`
   } catch {
     return null
   }
@@ -33,7 +41,7 @@ export function describeToken(authorization: string | null | undefined, now: num
 
 /** Un refus qui peut venir du jeton : 403, ou 502 « Le Kernel a répondu 401/403 ». */
 export function tokenMayBeAtFault(status: number, body: string): boolean {
-  return status === 401 || status === 403 || (status === 502 && /Kernel answered HTTP (401|403)/.test(body))
+  return status === 401 || status === 403 || (status === 502 && /Kernel answered HTTP (401|403)|HTTP 431/.test(body))
 }
 
 const QUIET = new Set([404])

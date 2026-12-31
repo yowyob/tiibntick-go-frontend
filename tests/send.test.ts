@@ -109,7 +109,7 @@ beforeAll(async () => {
       if (req.method === 'POST' && req.url === '/api/delivery-needs') return json(201, core.createNeed)
       if (req.method === 'GET' && req.url === '/api/announcements/A-1') {
         announcementReads++
-        return json(200, { id: 'A-1', trackingCode: announcementReads >= core.announcementAfter ? 'TNT-4821' : null })
+        return json(200, { id: 'A-1', trackingCode: announcementReads >= core.announcementAfter ? 'TNT-4821' : null, pricingMode: 'FIXED_PRICE', amount: core.price?.totalPrice ?? null })
       }
       if (req.method === 'GET' && req.url === '/api/announcements/A-1/platform-price') return core.price ? json(200, core.price) : json(404)
       json(404)

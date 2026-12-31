@@ -29,6 +29,13 @@ describe('describeToken', () => {
     expect(d).not.toContain('SECRET')
     expect(d).not.toContain('x@y.z')
   })
+  it('donne la taille du jeton et ses deux plus gros blocs, jamais leur contenu', () => {
+    const t = jwt({ sub: 'S', permissions: Array.from({ length: 300 }, (_, i) => `perm:${i}`), roles: ['A'], exp: 10 })
+    const d = describeToken(t, 100_000)!
+    expect(d).toContain(`len=${t.length}`)
+    expect(d).toMatch(/biggest=permissions:\d+,/)
+    expect(d).not.toContain('perm:1')
+  })
   it('un jeton expiré se voit au signe négatif ; une chaîne qui n\'est pas un JWT donne null', () => {
     expect(describeToken(jwt({ exp: 10 }), 100_000)).toContain('expiresIn=-90s')
     expect(describeToken('pas-un-jwt')).toBeNull()

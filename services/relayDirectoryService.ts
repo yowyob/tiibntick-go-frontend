@@ -1,4 +1,5 @@
 import apiClient from '@/lib/axios'
+import { coreFileUrl } from '@/services/courierVehicleService'
 import { nearbyRelays } from '@/services/maps'
 
 /**
@@ -17,6 +18,8 @@ export interface RelayChoice {
   longitude?: number
   parcelCapacity?: number
   freePlaces?: number
+  /** Images du point (six au plus, devanture en premier), déjà passées par la passerelle du front (D-403). */
+  photoUrls?: string[]
   /** Distance à vol d'oiseau depuis la position donnée (liste « proches » seulement). */
   distanceKm?: number
 }
@@ -34,6 +37,7 @@ export function toRelayChoice(d: any): RelayChoice {
     longitude: num(d?.longitude),
     parcelCapacity: num(d?.parcelCapacity),
     freePlaces: num(d?.freePlaces),
+    photoUrls: Array.isArray(d?.photoUrls) ? d.photoUrls.map(String).filter(Boolean).slice(0, 6).map(coreFileUrl) : [],
   }
 }
 

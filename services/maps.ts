@@ -77,7 +77,7 @@ export async function routeBetween(points: Array<{ lat: number; lon: number }>, 
 
 /** Relais proches d'une position, du plus proche au plus éloigné (distance à vol d'oiseau). */
 export interface NearbyRelay {
-  relayPoint: { id: string; coreRelayPointId?: string; name: string; street?: string; quarter?: string; city?: string; latitude?: number; longitude?: number; freePlaces?: number }
+  relayPoint: { id: string; coreRelayPointId?: string; name: string; street?: string; quarter?: string; city?: string; latitude?: number; longitude?: number; freePlaces?: number; photoUrls?: string[] }
   distanceKm: number
   distanceKind: 'STRAIGHT'
 }

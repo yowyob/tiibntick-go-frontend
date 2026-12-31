@@ -14,6 +14,7 @@ import { DescriptionList, Notice } from '@/components/ui/layout'
 import { Tag } from '@/components/ui/status'
 import { useT } from '@/context/I18nContext'
 import { errorText } from '@/lib/client/errors'
+import { useAnnouncementPoints } from '@/lib/resolvePlaces'
 
 const MapView = dynamic(() => import('@/components/MapView'), {
   ssr: false,
@@ -53,10 +54,13 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
     setError(null)
   }, [a?.id, editing])
 
+  const points = useAnnouncementPoints(a, open)
+
   if (!a) return null
   const quote = isQuoteAnnouncement(a)
   const p = a.packet ?? {}
-  const hasMap = a.pickupAddress?.latitude && a.pickupAddress?.longitude && a.deliveryAddress?.latitude && a.deliveryAddress?.longitude
+  const { pickup, delivery } = points
+  const hasMap = !!pickup && !!delivery
   const amountNumber = Number(amount)
   const amountInvalid = editing && amount !== '' && (!Number.isFinite(amountNumber) || amountNumber <= 0)
 
@@ -100,20 +104,21 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
             <div className="relative z-0 h-64 overflow-hidden rounded-xl border border-line bg-sunken">
               {hasMap ? (
                 <MapView
-                  center={[(a.pickupAddress.latitude + a.deliveryAddress.latitude) / 2, (a.pickupAddress.longitude + a.deliveryAddress.longitude) / 2]}
+                  center={[(pickup!.lat + delivery!.lat) / 2, (pickup!.lon + delivery!.lon) / 2]}
                   zoom={11}
                   markers={[
-                    { position: [a.pickupAddress.latitude, a.pickupAddress.longitude], label: t('expedition.routeexpedition.retrait'), color: '#16a34a' },
-                    { position: [a.deliveryAddress.latitude, a.deliveryAddress.longitude], label: t('app.livraison'), color: '#dc2626' },
+                    { position: [pickup!.lat, pickup!.lon], label: t('expedition.routeexpedition.retrait'), color: '#16a34a' },
+                    { position: [delivery!.lat, delivery!.lon], label: t('app.livraison'), color: '#dc2626' },
                   ]}
                   route={route}
                 />
               ) : (
                 <div className="grid h-full place-items-center text-center text-faint">
-                  <div><MapIcon className="mx-auto mb-2 size-7" aria-hidden /><p className="text-[13px]">{t('user.carte_non_disponible')}</p></div>
+                  <div><MapIcon className="mx-auto mb-2 size-7" aria-hidden /><p className="text-[13px]">{points.resolving ? t('user.carte_recherche') : t('user.carte_non_disponible')}</p></div>
                 </div>
               )}
             </div>
+            {hasMap && points.approximate && <p className="-mt-3 text-[12px] text-mute">{t('user.carte_approximative')}</p>}
             <Metrics
               distance={a.distance}
               duration={a.duration}

@@ -20,7 +20,9 @@ export function RelayDestinationPicker({ value, onChange, near }: { value?: stri
   }, [near?.latitude, near?.longitude])
 
   if (relays.length === 0) return null
+  const chosen = relays.find((r) => r.id === value)
   return (
+    <div>
     <Field label={<span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{t('client.relaypicker.title')}</span>} hint={t('client.relaypicker.help')}>
       <NativeSelect value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
         <option value="">{t('client.relaypicker.none')}</option>
@@ -31,5 +33,16 @@ export function RelayDestinationPicker({ value, onChange, near }: { value?: stri
         ))}
       </NativeSelect>
     </Field>
+      {chosen?.photoUrls && chosen.photoUrls.length > 0 && (
+        <ul className="mt-2 flex gap-2 overflow-x-auto pb-1" aria-label={t('client.relaypicker.photos', { name: chosen.name })}>
+          {chosen.photoUrls.map((url) => (
+            <li key={url} className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={t('client.relaypicker.photo_alt', { name: chosen.name })} loading="lazy" className="h-20 w-28 rounded-lg border border-line object-cover" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

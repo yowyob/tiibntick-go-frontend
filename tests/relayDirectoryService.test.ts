@@ -21,6 +21,17 @@ describe('relayDirectoryService', () => {
     expect(list.map(hasRoom)).toEqual([true, false])
   })
 
+  it("D-403 : les images du point passent par la passerelle du front, six au plus ; une adresse complète est gardée", async () => {
+    client.get.mockResolvedValue({ data: [
+      { id: 'P1', name: 'Relais A', photoUrls: ['uploads/images/point_1.jpg', 'https://cdn.example/b.png', '', ...Array.from({ length: 6 }, (_, i) => `uploads/images/point_x${i}.jpg`)] },
+      { id: 'P2', name: 'Sans image' },
+    ] })
+    const [a, b] = await listRelayChoices()
+    expect(a.photoUrls).toHaveLength(6)
+    expect(a.photoUrls?.slice(0, 2)).toEqual(['/api/core-gateway/uploads/images/point_1.jpg', 'https://cdn.example/b.png'])
+    expect(b.photoUrls).toEqual([])
+  })
+
   it('capacité inconnue : on ne bloque pas le dépôt', () => {
     expect(hasRoom({ id: 'x', name: 'x', address: '' })).toBe(true)
   })

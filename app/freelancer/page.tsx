@@ -7,7 +7,7 @@ import { openAuthedEventStream } from '@/lib/authedEventStream'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useToast } from '@/hooks/use-toast'
-import { Settings, LayoutDashboard, Megaphone, Truck, History, UserCircle, Wallet as WalletIcon, ScrollText, ShieldAlert, WandSparkles, ReceiptText, PackageCheck, MapPinned } from 'lucide-react'
+import { Settings, LayoutDashboard, Megaphone, HandHelping, Truck, History, UserCircle, Wallet as WalletIcon, ScrollText, ShieldAlert, WandSparkles, ReceiptText, PackageCheck, MapPinned } from 'lucide-react'
 import { AppShell, type NavGroup } from '@/components/shell/AppShell'
 import { WalletPanel } from '@/components/wallet/WalletPanel'
 import { ProfileCard } from '@/components/profile/ProfileCard'
@@ -34,6 +34,8 @@ import { FreelancerStatusBanner } from '@/components/freelancer/FreelancerStatus
 import { SupportHub } from '@/components/support/SupportHub'
 import { PageHeader } from '@/components/ui/layout'
 import { isQuoteAnnouncement } from '@/components/console/parts'
+import { MyOffers } from '@/components/freelancer/MyOffers'
+import { isOpenAnnouncement, offerState } from '@/lib/announcementStatus'
 
 export function FreelancerDashboard() {
   const tr = useT()
@@ -42,7 +44,7 @@ export function FreelancerDashboard() {
   const searchParams = useSearchParams()
   const { toast } = useToast()
   const { user, logout, switchAccount, profiles } = useAuth() as any
-  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'annonces', 'livraisons', 'demandes-lieu', 'a-recevoir', 'historique', 'politiques', 'tarifs', 'factures', 'portefeuille', 'support', 'profil', 'parametres'], 'accueil')
+  const [activeTab, setActiveTab] = useUrlTab(['accueil', 'annonces', 'mes-offres', 'livraisons', 'demandes-lieu', 'a-recevoir', 'historique', 'politiques', 'tarifs', 'factures', 'portefeuille', 'support', 'profil', 'parametres'], 'accueil')
   const supportPrefill = {
     missionId: searchParams.get('missionId') || undefined,
     trackingCode: searchParams.get('trackingCode') || undefined,
@@ -65,6 +67,7 @@ export function FreelancerDashboard() {
   const [availableError, setAvailableError] = useState<unknown>(null)
   const [activeDeliveries, setActiveDeliveries] = useState<AnnouncementResponseDTO[]>([])
   const [activeLoading, setActiveLoading] = useState(false)
+  const [offersError, setOffersError] = useState<unknown>(null)
   const [pendingSubscriptions, setPendingSubscriptions] = useState<Set<string>>(new Set())
   const [subscribedIds, setSubscribedIds] = useState<Set<string>>(() => {
     if (typeof window !== 'undefined') {
@@ -79,7 +82,7 @@ export function FreelancerDashboard() {
     setAvailableLoading(true)
     try {
       const data = await getPublishedAnnouncements()
-      setAvailableDeliveries(data.filter((a: AnnouncementResponseDTO) => a.status === 'PUBLISHED'))
+      setAvailableDeliveries(data.filter((a: AnnouncementResponseDTO) => isOpenAnnouncement(a.status)))
       setAvailableError(null)
     } catch (e) { setAvailableError(e) } finally { setAvailableLoading(false) }
   }, [])
@@ -90,13 +93,14 @@ export function FreelancerDashboard() {
     try {
       const data = await getDeliveryPersonSubscriptions(deliveryPersonIdRef)
       setActiveDeliveries(data)
+      setOffersError(null)
       const apiIds = data.map((a: AnnouncementResponseDTO) => a.id)
       setSubscribedIds(prev => {
         const merged = new Set(prev); apiIds.forEach((id: string) => merged.add(id))
         try { localStorage.setItem('freelancer_subscribed_ids', JSON.stringify([...merged])) } catch { }
         return merged
       })
-    } catch (e) { console.error(e) } finally { setActiveLoading(false) }
+    } catch (e) { console.error(e); setOffersError(e) } finally { setActiveLoading(false) }
   }, [deliveryPersonIdRef])
 
   useEffect(() => { fetchAvailableDeliveries(); fetchMyDeliveries() }, [fetchAvailableDeliveries, fetchMyDeliveries])
@@ -174,6 +178,7 @@ export function FreelancerDashboard() {
     { id: 'work', items: [
       { id: 'accueil', label: tr('user.dashboard'), short: tr('freelancer.accueil'), icon: LayoutDashboard },
       { id: 'annonces', label: tr('freelancer.annonces'), icon: Megaphone },
+      { id: 'mes-offres', label: tr('offers.nav'), icon: HandHelping },
       { id: 'livraisons', label: tr('user.livraisons'), icon: Truck },
       { id: 'demandes-lieu', label: tr('placechange.nav'), icon: MapPinned },
       { id: 'a-recevoir', label: tr('incoming.nav'), icon: PackageCheck },
@@ -216,7 +221,8 @@ export function FreelancerDashboard() {
                 go: availableDeliveries.filter(d => !isQuoteAnnouncement(d)).length,
                 quote: availableDeliveries.filter(d => isQuoteAnnouncement(d)).length,
               }}
-              activeCount={activeDeliveries.length}
+              activeCount={activeDeliveries.filter(a => ['accepted'].includes(offerState(a, [user?.deliveryPersonId, user?.id, user?.actorId]))).length}
+              waitingOffers={activeDeliveries.filter(a => offerState(a, [user?.deliveryPersonId, user?.id, user?.actorId]) === 'waiting').length}
               hasClientProfile={profiles.includes('client')}
               onNavigate={setActiveTab}
             />
@@ -235,6 +241,22 @@ export function FreelancerDashboard() {
               onSubmitOffer={(id, amount, message) => subscribe(id, amount, message)}
               onSupport={openSupport}
             />
+          )}
+
+          {activeTab === 'mes-offres' && (
+            <>
+              <PageHeader title={tr('offers.title')} description={tr('offers.desc')} />
+              <MyOffers
+                announcements={activeDeliveries}
+                loading={activeLoading}
+                error={offersError}
+                onRetry={fetchMyDeliveries}
+                myIds={[user?.deliveryPersonId, user?.id, user?.actorId]}
+                user={user ?? undefined}
+                onGoToListings={() => setActiveTab('annonces')}
+                onGoToDeliveries={() => setActiveTab('livraisons')}
+              />
+            </>
           )}
 
           {activeTab === 'livraisons' && (

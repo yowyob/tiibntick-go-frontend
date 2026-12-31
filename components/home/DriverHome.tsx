@@ -15,11 +15,13 @@ export function DriverHome(props: {
   loading: boolean
   available: { go: number; quote: number }
   activeCount: number
+  /** Offres envoyées qui attendent encore la réponse du client. */
+  waitingOffers?: number
   hasClientProfile: boolean
   onNavigate: (tab: string) => void
 }) {
   const t = useT()
-  const { firstName, loading, available, activeCount, hasClientProfile, onNavigate } = props
+  const { firstName, loading, available, activeCount, waitingOffers = 0, hasClientProfile, onNavigate } = props
 
   return (
     <div className="w-full space-y-9">
@@ -54,8 +56,9 @@ export function DriverHome(props: {
 
       <HomeSection title={t('home.clienthome.a_suivre')}>
         <div className="grid gap-2">
-          <TodoRow label={t('home.clienthome.livraisons_en_cours')} count={activeCount} loading={loading} onClick={() => onNavigate('livraisons')}  index={0} />
-          <TodoRow label={t('home.driverhome.historique_de_mes_livraisons')} onClick={() => onNavigate('historique')}  index={1} />
+          <TodoRow label={t('offers.waiting_row')} count={waitingOffers} loading={loading} onClick={() => onNavigate('mes-offres')} index={0} />
+          <TodoRow label={t('home.clienthome.livraisons_en_cours')} count={activeCount} loading={loading} onClick={() => onNavigate('livraisons')}  index={1} />
+          <TodoRow label={t('home.driverhome.historique_de_mes_livraisons')} onClick={() => onNavigate('historique')}  index={2} />
         </div>
       </HomeSection>
 

@@ -2,6 +2,7 @@ import axios from 'axios'
 import { begin, end } from '@/lib/client/activity'
 import { emitRefusal, readRefusal } from '@/lib/account'
 import { followWindows, hasMore } from '@/lib/client/pagination'
+import { normalizeCoreDates } from '@/lib/coreDates'
 
 /**
  * Browser → same-origin Core gateway (avoids Core CORS 403 on preflight).
@@ -85,6 +86,8 @@ axiosInstance.interceptors.response.use(
       )
       response.data = rows
     }
+    // Les instants du Core arrivent en secondes (nombre) : on les rend en texte ISO avant que les écrans les lisent.
+    if (response.data && typeof response.data === 'object') normalizeCoreDates(response.data)
     return response
   },
   (error) => {

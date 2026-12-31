@@ -89,22 +89,28 @@ export interface AnnouncementResponseDTO {
   requiredVehicleType?: string
   /** Prix de la logistique (grille TiiBnTick) quand le mode est « prix fixe ». */
   logisticsPrice?: number | null
+  /** Ma propre réponse (livreur), seulement dans la liste des annonces auxquelles j'ai répondu. */
+  myResponse?: { id?: string; proposedPrice?: number | null; currency?: string; status?: 'SENT' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED'; respondedAt?: string | number }
 }
 
 /**
  * Le Core répond `AddressDTO = { id, type, address: { street, landmark, quarter, city, region, country, coordinates } }`.
  * L'interface lit une adresse à plat ; on accepte aussi une adresse déjà à plat (anciennes réponses, tests).
  */
+/** Valeurs par défaut que le Core met quand le repère ou le quartier manque : ce n'est pas un lieu, l'écran ne doit pas l'afficher. */
+const CORE_PLACEHOLDERS = new Set(['unknown', 'pickup', 'delivery'])
+const real = (v: unknown): string => (typeof v === 'string' && !CORE_PLACEHOLDERS.has(v.trim().toLowerCase()) ? v : '')
+
 export function flattenAddress(raw: any): AnnouncementResponseDTO['pickupAddress'] {
   if (!raw) return raw
   const a = raw.address && typeof raw.address === 'object' ? raw.address : raw
   const c = a.coordinates ?? {}
   return {
-    street: a.street ?? a.landmark ?? '',
+    street: real(a.street) || real(a.landmark),
     city: a.city ?? '',
-    district: a.district ?? a.quarter ?? a.region ?? '',
+    district: real(a.district) || real(a.quarter) || real(a.region),
     country: a.country ?? '',
-    description: raw.description ?? a.landmark ?? '',
+    description: real(raw.description) || real(a.landmark),
     type: raw.type ?? a.type ?? '',
     latitude: a.latitude ?? c.latitude ?? undefined,
     longitude: a.longitude ?? c.longitude ?? undefined,

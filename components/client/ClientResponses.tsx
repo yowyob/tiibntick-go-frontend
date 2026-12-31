@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EmptyState } from '@/components/ui/layout'
 import { ErrorState, SkeletonCards } from '@/components/ui/states'
 import { useT } from '@/context/I18nContext'
+import { isOpenAnnouncement } from '@/lib/announcementStatus'
 import type { AnnouncementResponseDTO, SubscriptionResponseDTO } from '@/services/announcementService'
 
 /** Annonces publiées ou assignées, avec accès aux réponses des livreurs. */
@@ -22,7 +23,7 @@ export function ClientResponses({ announcements, loading, error, onRetry, onView
   onView: (a: AnnouncementResponseDTO) => void
 }) {
   const t = useT()
-  const list = announcements.filter((a) => a.status === 'PUBLISHED' || a.status === 'ASSIGNED')
+  const list = announcements.filter((a) => isOpenAnnouncement(a.status) || a.status === 'ASSIGNED')
 
   if (error && announcements.length === 0) return <ErrorState error={error} onRetry={onRetry} retrying={loading} />
   if (loading && announcements.length === 0) return <SkeletonCards count={3} />
@@ -61,8 +62,8 @@ export function ClientResponses({ announcements, loading, error, onRetry, onView
                     <Place>{a.pickupAddress?.city || t('freelancer.n_a')} → {a.deliveryAddress?.city || t('freelancer.n_a')}</Place>
                     {a.amount != null && a.amount > 0 ? (
                       <span className="font-serif text-[18px] text-ink tnum">{t('expedition.paymentstepexpedition.fcfa', { toLocaleString: formatAmount(a.amount) })}</span>
-                    ) : (
-                      <span className="text-[12.5px] font-medium text-accent-strong">{t('user.en_attente_d_offres')}</span>
+                    ) : assigned ? null : (
+                      <span className="text-[12.5px] font-medium text-accent-strong">{a.status === 'IN_NEGOTIATION' ? t('user.offres_a_comparer') : t('user.en_attente_d_offres')}</span>
                     )}
                   </div>
                   {assigned && a.assignedDeliveryPersonFirstName && (
@@ -123,9 +124,11 @@ export function SubscriptionsDialog({ open, onOpenChange, announcement, subscrip
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <Avatar first={sub.firstName} last={sub.lastName} className="size-11" />
+                    <Avatar first={sub.firstName || sub.vehicleType} last={sub.lastName} className="size-11" />
                     <div className="min-w-0">
-                      <p className="font-medium text-ink">{sub.lastName} {sub.firstName}</p>
+                      <p className="font-medium text-ink">
+                        {`${sub.lastName} ${sub.firstName}`.trim() || [sub.vehicleType, sub.vehiclePlate].filter(Boolean).join(' · ') || t('user.livreur_sans_nom')}
+                      </p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-mute tnum">
                         {sub.phone && <span>{sub.phone}</span>}
                         {sub.rating != null && <span className="inline-flex items-center gap-1"><Star size={12} className="fill-warn text-warn" aria-hidden />{sub.rating.toFixed(1)}</span>}

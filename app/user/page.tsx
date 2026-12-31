@@ -43,6 +43,7 @@ import { AnnouncementDetails, type EditableFields } from '@/components/console/A
 import { isQuoteAnnouncement } from '@/components/console/parts'
 import { activeStats, ratingLabel } from '@/lib/auth-mapper'
 import { getRoute } from '@/services/routing'
+import { isOpenAnnouncement } from '@/lib/announcementStatus'
 import { AppShell, type NavGroup } from '@/components/shell/AppShell'
 
 export function GoLanding() {
@@ -293,7 +294,7 @@ export function GoLanding() {
               firstName={user?.firstName || clientInfo.firstName || ''}
               loading={loading}
               counts={{
-                awaiting: myAnnouncements.filter(a => a.status === 'PUBLISHED').length,
+                awaiting: myAnnouncements.filter(a => isOpenAnnouncement(a.status)).length,
                 inProgress: myAnnouncements.filter(a => a.status === 'ASSIGNED' || a.status === 'IN_PROGRESS').length,
                 done: myAnnouncements.filter(a => a.status === 'DELIVERED' || a.status === 'COMPLETED').length,
               }}

@@ -15,7 +15,9 @@ export const isQuoteAnnouncement = (a: { pricingMode?: string | null; platform?:
 export function placeLabel(addr: any, fallback = '—'): string {
   if (!addr) return fallback
   const line = addr.street || addr.description || addr.district
-  return [line, addr.city].filter(Boolean).join(', ') || fallback
+  // le Core remplace parfois la rue par la ville (adresse masquée) : on ne la dit pas deux fois
+  const parts = [line, addr.city].filter(Boolean)
+  return (parts.length === 2 && parts[0] === parts[1] ? parts.slice(1) : parts).join(', ') || fallback
 }
 
 export const formatAmount = (n: number | null | undefined) => (n == null ? '0' : Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '))
@@ -33,7 +35,12 @@ export function ModeTag({ quote }: { quote: boolean }) {
 /** État d'une annonce : point de couleur + libellé traduit. */
 export function AnnouncementState({ status }: { status?: string | null }) {
   const t = useT()
-  const label = status === 'ASSIGNED' ? t('user.assigne') : status === 'PUBLISHED' ? t('user.publiee') : t('user.non_publiee')
+  const label = status === 'ASSIGNED' ? t('user.assigne')
+    : status === 'PUBLISHED' ? t('user.publiee')
+    : status === 'IN_NEGOTIATION' ? t('user.offres_recues')
+    : status === 'COMPLETED' ? t('user.terminee')
+    : status === 'CANCELLED' ? t('user.annulee')
+    : t('user.non_publiee')
   return <Status value={status || 'DRAFT'} label={label} />
 }
 
@@ -76,7 +83,7 @@ export function Metrics({ distance, duration, amount, amountLabel, className }: 
       <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden />{duration ? t('freelancer.min', { round: Math.round(Number(duration)) }) : '—'}</span>
       <span className="ml-auto text-right">
         {amount !== undefined ? <span className="font-serif text-[20px] leading-none text-ink">{amount}</span> : null}
-        {amountLabel && <span className="text-[12.5px] font-medium text-accent-strong">{amountLabel}</span>}
+        {amountLabel && <span className={cn('text-[12.5px] font-medium text-accent-strong', amount !== undefined && 'ml-2')}>{amountLabel}</span>}
       </span>
     </div>
   )

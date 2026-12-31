@@ -9,6 +9,7 @@ import { NeedDestinationButton } from '@/components/destination/NeedDestinationM
 import { EASE } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/context/I18nContext'
+import { isOpenAnnouncement } from '@/lib/announcementStatus'
 import type { AnnouncementResponseDTO } from '@/services/announcementService'
 
 /** Une annonce du client : état, trajet, chiffres, livreur assigné, codes de remise et actions. */
@@ -23,7 +24,7 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
   const t = useT()
   const quote = isQuoteAnnouncement(a)
   const assigned = a.status === 'ASSIGNED'
-  const published = a.status === 'PUBLISHED'
+  const published = isOpenAnnouncement(a.status)
   /** Le destinataire ou le lieu a changé : le Core a émis un nouveau code de livraison, la carte des codes se relit. */
   const [codesVersion, setCodesVersion] = useState(0)
   return (
@@ -49,7 +50,7 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
         distance={a.distance}
         duration={a.duration}
         amount={a.amount != null && a.amount > 0 ? t('freelancer.fcfa', { value: formatAmount(a.amount) }) : undefined}
-        amountLabel={a.amount != null && a.amount > 0 ? undefined : quote ? t('user.en_attente_d_offres') : undefined}
+        amountLabel={a.amount != null && a.amount > 0 ? undefined : quote && !assigned ? (a.status === 'IN_NEGOTIATION' ? t('user.offres_a_comparer') : t('user.en_attente_d_offres')) : undefined}
       />
       {assigned && a.assignedDeliveryPersonFirstName && (
         <CourierBadge first={a.assignedDeliveryPersonFirstName} last={a.assignedDeliveryPersonLastName} phone={a.assignedDeliveryPersonPhone} />

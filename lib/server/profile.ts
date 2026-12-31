@@ -22,6 +22,8 @@ import {
 
 export type { ProfileRole }
 
+import { coreInstantToIso } from '@/lib/coreDates'
+
 const str = (v: unknown): string | undefined =>
   v === null || v === undefined || v === '' ? undefined : String(v)
 
@@ -33,7 +35,7 @@ function toStats(p: any): ProfileStats {
   return {
     ratingScore: num(p?.ratingScore) ?? num(p?.averageRating),
     ratingCount: num(p?.ratingTotal) ?? num(p?.ratingCount),
-    memberSince: str(p?.createdAt),
+    memberSince: coreInstantToIso(p?.createdAt),
   }
 }
 

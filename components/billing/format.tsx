@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { translate, lazyValue } from '@/lib/i18n/global'
 import { cn } from '@/lib/utils'
 import { INVOICE_STATUS_LABEL } from '@/services/invoiceService'
+import { appLocale } from '@/lib/formatDate'
 
 /** 12 500 — séparateur de milliers insécable, sans décimales pour le franc CFA. */
 export function fmtAmount(n: number | undefined | null, currency = 'XAF'): string {
@@ -13,7 +14,7 @@ export function fmtAmount(n: number | undefined | null, currency = 'XAF'): strin
 export function fmtDate(iso?: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString(appLocale(), { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 const INVOICE_TONE: Record<string, string> = {

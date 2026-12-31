@@ -67,7 +67,9 @@ describe('policiesService — éligibilité', () => {
     }])
     const e = await s.getEligibility('FL1')
     expect(e.availability).toHaveLength(7)
-    expect(e.availability[0]).toMatchObject({ day: 'MONDAY', label: 'Lundi', start: '07:00', end: '12:00', active: true })
+    expect(e.availability[0]).toMatchObject({ day: 'MONDAY', start: '07:00', end: '12:00', active: true })
+    // le nom du jour se lit à l'affichage, dans la langue du moment (jamais figé dans les données)
+    expect(s.dayLabel('MONDAY')).toBe('Lundi')
     // jour non listé alors que d'autres le sont ⇒ pas de travail ce jour-là
     expect(e.availability.find((d) => d.day === 'TUESDAY')?.active).toBe(false)
     expect(e.acceptedPackages).toEqual(['STANDARD', 'FRAGILE']) // OVERSIZED : code que le matching ne sait pas interpréter

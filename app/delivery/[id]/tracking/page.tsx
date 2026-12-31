@@ -25,6 +25,8 @@ import { applyLiveTrackingEvent, startLiveTracking } from '@/lib/liveTracking';
 import { isTrackingFinal } from '@/lib/deliveryStatus';
 import { DeliveryProofsGallery } from '@/components/freelancer/DeliveryProofsGallery';
 import { getRoute } from '@/services/routing';
+import { appLocale } from '@/lib/formatDate'
+import { hasDelivery } from '@/lib/supportMissions';
 
 // ── Dynamic map import (SSR-safe) ─────────────────────────────────────────────
 const MapView = dynamic(() => import('@/components/MapView'), {
@@ -296,7 +298,7 @@ export default function SuiviLivraisonPage() {
             <span className="ml-auto text-xs text-muted-foreground flex-shrink-0 flex items-center gap-1.5">
               <span title={live ? tr('livraison.id.suivi.suivi_en_direct') : tr('livraison.id.suivi.actualisation_periodique')}
                 className={`inline-block w-2 h-2 rounded-full ${live ? 'bg-green-500' : 'bg-gray-300'}`} />
-              {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              {lastRefresh.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
         </motion.div>
@@ -374,7 +376,7 @@ export default function SuiviLivraisonPage() {
               { icon: <Box className="w-3.5 h-3.5" />,      label: tr('freelancer.designation'), value: delivery.colis.designation },
               { icon: <Weight className="w-3.5 h-3.5" />,   label: tr('freelancer.poids'),       value: delivery.colis.poids ?? '—' },
               { icon: <MapPin className="w-3.5 h-3.5" />,   label: tr('livraison.id.suivi.dimensions'),  value: delivery.colis.dimensions ?? '—' },
-              { icon: <Calendar className="w-3.5 h-3.5" />, label: tr('livraison.id.suivi.creee_le'),    value: new Date(delivery.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) },
+              { icon: <Calendar className="w-3.5 h-3.5" />, label: tr('livraison.id.suivi.creee_le'),    value: new Date(delivery.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) },
             ].map((item, i) => (
               <div key={i} className="bg-muted rounded-xl p-3">
                 <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1">{item.icon}{item.label}</div>
@@ -393,7 +395,8 @@ export default function SuiviLivraisonPage() {
           </motion.div>
         )}
 
-        {/* CTA Support contextuel */}
+        {/* CTA Support contextuel : une livraison existe seulement une fois le livreur choisi (D-408) */}
+        {hasDelivery(delivery) && (
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}
           className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-3">
           <h2 className="font-bold text-foreground text-sm flex items-center gap-2">
@@ -439,6 +442,7 @@ export default function SuiviLivraisonPage() {
             </button>
           </div>
         </motion.div>
+        )}
 
         {/* CTA notation — uniquement si livré */}
         <AnimatePresence>

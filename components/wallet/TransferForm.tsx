@@ -13,6 +13,7 @@ import {
   type Challenge, type FieldErrors,
 } from '@/services/walletService'
 import { ConfirmCodeStep } from './ConfirmCodeStep'
+import { appLocale } from '@/lib/formatDate'
 
 /** Envoyer de l'argent à un autre portefeuille TiiBnTick : code du destinataire → code de confirmation. */
 export function TransferForm({ balance, onDone }: { balance: number; onDone: () => void }) {
@@ -50,7 +51,7 @@ export function TransferForm({ balance, onDone }: { balance: number; onDone: () 
     setBusy(true)
     try {
       await confirmTransfer({ ...input(), challengeToken: challenge.challengeToken, code })
-      toast({ title: tr('wallet.transferform.transfert_effectue'), description: tr('wallet.transferform.fcfa_envoyes', { toLocaleString: Number(amount).toLocaleString('fr-FR') }) })
+      toast({ title: tr('wallet.transferform.transfert_effectue'), description: tr('wallet.transferform.fcfa_envoyes', { toLocaleString: Number(amount).toLocaleString(appLocale()) }) })
       setChallenge(null); setAmount(''); setRecipientCode(''); setReference('')
       onDone()
     } catch (err) {
@@ -65,7 +66,7 @@ export function TransferForm({ balance, onDone }: { balance: number; onDone: () 
       <ConfirmCodeStep
         challenge={challenge}
         busy={busy}
-        summary={`Envoi de ${Number(amount).toLocaleString('fr-FR')} FCFA au code ${recipientCode.trim().toUpperCase()}.`}
+        summary={tr('wallet.transferform.envoi_resume', { amount: Number(amount).toLocaleString(appLocale()), code: recipientCode.trim().toUpperCase() })}
         onConfirm={confirm}
         onCancel={() => setChallenge(null)}
       />

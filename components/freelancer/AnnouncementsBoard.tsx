@@ -1,5 +1,6 @@
 'use client'
 
+import { hasDelivery } from '@/lib/supportMissions'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, Megaphone, ShieldAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -189,12 +190,12 @@ export function AnnouncementsBoard({ announcements, loading, error, onRetry, sub
         open={!!selected}
         onOpenChange={(o) => { if (!o) setSelected(null) }}
         route={route}
-        footer={
+        footer={selected && hasDelivery(selected) ? (
           <>
             <Button variant="outline" onClick={() => { const a = selected!; setSelected(null); onSupport('incident', a) }}><AlertTriangle />{t('freelancer.signaler_un_incident')}</Button>
             <Button onClick={() => { const a = selected!; setSelected(null); onSupport('dispute', a) }}><ShieldAlert />{t('freelancer.ouvrir_un_litige')}</Button>
           </>
-        }
+        ) : undefined}
       />
     </>
   )

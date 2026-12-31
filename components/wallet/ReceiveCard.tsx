@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { coreErrorMessage } from '@/services/deliveryLifecycle'
 import { generateReceiveCode, type ReceiveCode } from '@/services/walletService'
+import { appLocale } from '@/lib/formatDate'
 
 /** Recevoir de l'argent : on génère un code temporaire à communiquer à la personne qui vous envoie des fonds. */
 export function ReceiveCard() {
@@ -46,7 +47,7 @@ export function ReceiveCard() {
         <div className="flex items-center justify-between rounded-lg border border-accent/40 bg-accent-soft p-4">
           <div>
             <p className="font-mono text-3xl font-black tracking-widest">{code.code}</p>
-            {code.expiresAt && <p className="text-xs text-muted-foreground">{t('payment.driverpaymentaction.valable_jusqu_a')} {new Date(code.expiresAt).toLocaleString('fr-FR')}</p>}
+            {code.expiresAt && <p className="text-xs text-muted-foreground">{t('payment.driverpaymentaction.valable_jusqu_a')} {new Date(code.expiresAt).toLocaleString(appLocale())}</p>}
           </div>
           <Button variant="outline" size="icon" onClick={copy} aria-label={t('wallet.receivecard.copier_le_code')}><Copy className="h-4 w-4" /></Button>
         </div>

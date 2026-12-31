@@ -5,6 +5,7 @@ import { useT } from '@/context/I18nContext'
 import { useCallback, useEffect, useState } from 'react'
 import { Image as ImageIcon, Loader2 } from 'lucide-react'
 import { evidenceSignedUrl, listDeliveryProofs, type DeliveryProof } from '@/services/syncService'
+import { appLocale } from '@/lib/formatDate'
 
 const KIND_LABEL: Record<string, string> = lazyValue(() => ({
   PICKUP_PHOTO: 'Photo au retrait',
@@ -62,7 +63,7 @@ export function DeliveryProofsGallery({ deliveryId, className }: { deliveryId: s
             <figcaption className="mt-1 text-[10px] leading-tight text-muted-foreground">
               {proofKindLabel(p.kind)}
               <br />
-              {new Date(p.capturedAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              {new Date(p.capturedAt).toLocaleString(appLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
             </figcaption>
           </figure>
         ))}

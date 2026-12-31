@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { coreErrorMessage } from '@/services/deliveryLifecycle'
 import {
-  DEFAULT_ELIGIBILITY, DEFAULT_PRICING, PACKAGE_CODES,
+  DEFAULT_ELIGIBILITY, DEFAULT_PRICING, PACKAGE_CODES, dayLabel,
   FreelancerEligibility, FreelancerPricing, PackageCode,
   getEligibility, getPricing, updateEligibility, updatePricing,
 } from '@/services/policiesService'
@@ -185,7 +185,7 @@ export function PoliciesPanel({ freelancerId }: { freelancerId?: string }) {
                 <div key={d.day} className="grid grid-cols-1 sm:grid-cols-[140px_1fr_1fr] items-center gap-3 sm:gap-4 p-3 rounded-lg border border-border hover:bg-muted transition-colors">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input type="checkbox" checked={d.active} onChange={(e) => setSlot(d.day, { active: e.target.checked })} className="rounded border-border text-accent-strong focus:ring-accent w-4 h-4" />
-                    <span className="text-sm font-semibold text-foreground">{d.label}</span>
+                    <span className="text-sm font-semibold text-foreground">{dayLabel(d.day)}</span>
                   </label>
                   <div className="flex flex-col gap-1">
                     <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">{t('freelancer.policiespanel.debut')}</span>
@@ -208,7 +208,7 @@ export function PoliciesPanel({ freelancerId }: { freelancerId?: string }) {
                 <Label className="text-sm font-semibold">{t('freelancer.policiespanel.plage_de_poids_kg_laissez')}</Label>
                 <div className="flex items-center gap-4 mt-2">
                   <input type="number" min={0} placeholder={t('freelancer.policiespanel.min')} value={eligibility.minWeightKg ?? ''} onChange={(e) => setEligibility((p) => ({ ...p, minWeightKg: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) }))} className={inputCls} />
-                  <span className="text-muted-foreground">à</span>
+                  <span className="text-muted-foreground">{t('freelancer.policiespanel.a_separateur')}</span>
                   <input type="number" min={0} placeholder={t('freelancer.policiespanel.max')} value={eligibility.maxWeightKg ?? ''} onChange={(e) => setEligibility((p) => ({ ...p, maxWeightKg: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) }))} className={inputCls} />
                 </div>
               </div>

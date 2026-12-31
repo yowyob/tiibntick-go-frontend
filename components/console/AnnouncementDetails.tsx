@@ -123,7 +123,7 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
               distance={a.distance}
               duration={a.duration}
               amount={editing ? undefined : a.amount ? t('freelancer.fcfa', { value: formatAmount(a.amount) }) : undefined}
-              amountLabel={!editing && !a.amount && quote ? t('user.en_attente_d_offres') : undefined}
+              amountLabel={!editing && !a.amount && quote ? quoteAmountLabel(a.status, t) : undefined}
             />
             {editing && (
               <Field label={t('freelancer.votre_tarif_fcfa')} error={amountInvalid ? t('freelancer.indiquez_un_tarif_positif') : undefined}>
@@ -192,4 +192,11 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Ce que dit la case « prix » d'une demande de devis sans montant : selon l'avancement, jamais « en attente d'offres » quand des offres sont arrivées ou que le livreur est choisi. */
+export function quoteAmountLabel(status: string | undefined, t: (key: string) => string): string | undefined {
+  if (status === 'IN_NEGOTIATION') return t('user.offres_recues')
+  if (status === 'DRAFT' || status === 'PUBLISHED' || !status) return t('user.en_attente_d_offres')
+  return undefined
 }

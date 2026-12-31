@@ -60,3 +60,15 @@ describe('the addresses the Core really sends', () => {
     expect(placeLabel({ street: 'Akwa', city: 'Douala' })).toBe('Akwa, Douala')
   })
 })
+
+import { quoteAmountLabel } from '@/components/console/AnnouncementDetails'
+
+describe('quoteAmountLabel', () => {
+  const t = (k: string) => k
+  it('follows the progress of a quote without an amount', () => {
+    expect(quoteAmountLabel('PUBLISHED', t)).toBe('user.en_attente_d_offres')
+    expect(quoteAmountLabel('IN_NEGOTIATION', t)).toBe('user.offres_recues')
+    expect(quoteAmountLabel('ASSIGNED', t)).toBeUndefined()
+    expect(quoteAmountLabel('COMPLETED', t)).toBeUndefined()
+  })
+})

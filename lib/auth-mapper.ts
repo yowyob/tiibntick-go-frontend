@@ -4,6 +4,8 @@
  * Rôles: FREELANCER→LIVREUR, TNT_ADMIN→ADMIN, CLIENT→CLIENT
  */
 
+import { translate } from '@/lib/i18n/global'
+
 export type UiUserType = 'ADMIN' | 'MEDIATOR' | 'CLIENT' | 'LIVREUR'
 
 /** Comptes d'équipe : pas de profil client/livreur, jamais redirigés vers un espace métier. */
@@ -366,6 +368,6 @@ export function applyRefreshToSession(
 
 /** « 4.8 (12) » ou « Nouveau » tant qu'aucune évaluation n'a été reçue. */
 export function ratingLabel(stats: ProfileStats): string {
-  if (!stats.ratingCount || stats.ratingScore == null) return 'Nouveau'
+  if (!stats.ratingCount || stats.ratingScore == null) return translate('profile.rating.new')
   return `${stats.ratingScore.toFixed(1)} (${stats.ratingCount})`
 }

@@ -13,6 +13,7 @@ import type { SendDraft } from '@/lib/send/model'
 import type { SendResult } from '@/lib/send/submit'
 import { waybillData } from '@/lib/send/waybill'
 import { cn } from '@/lib/utils'
+import { appLocale } from '@/lib/formatDate'
 
 /**
  * Réponse à l'envoi : ce qui a été fait, sur quoi (le code de suivi du Core, copiable), et la suite selon le mode.
@@ -65,7 +66,7 @@ export function SuccessScreen({ result, draft, onAnother }: { result: SendResult
         )}
         {price != null && (
           <p className="mt-4 border-t border-hair pt-3 text-[13.5px] text-mute">
-            {tr('send.success.price', { amount: new Intl.NumberFormat('fr-FR').format(price), currency: result.price?.currency || 'XAF' })}
+            {tr('send.success.price', { amount: new Intl.NumberFormat(appLocale()).format(price), currency: result.price?.currency || 'XAF' })}
           </p>
         )}
       </Panel>

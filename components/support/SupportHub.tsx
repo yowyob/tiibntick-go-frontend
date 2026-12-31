@@ -37,6 +37,7 @@ import {
   getIncidentBlockchain,
   getIncidentById,
   getIncidentTimeline,
+  declarableIncidentTypes,
   INCIDENT_TYPE_OPTIONS,
   incidentTypeLabel,
   IncidentBlockchainRecord,
@@ -60,6 +61,9 @@ import {
 } from '@/services/disputeService'
 import { getEvidenceSignedUrl, uploadEvidenceFile } from '@/services/mediaEvidenceService'
 import { PageHeader } from '@/components/ui/layout'
+import { disputeCategoryLabel, disputePriorityLabel, disputeStatusLabel, incidentEventLabel, incidentSeverityLabel, incidentStatusLabel } from '@/lib/supportLabels'
+import { formatDateTime } from '@/lib/formatDate'
+import { errorStatus, errorText } from '@/lib/client/errors'
 
 export type SupportRole = 'LIVREUR' | 'CLIENT'
 
@@ -73,7 +77,19 @@ export interface SupportPrefill {
   action?: 'incident' | 'dispute'
 }
 
+/** Une livraison que la personne peut signaler ou contester : elle la choisit dans une liste, sans jamais saisir d'identifiant. */
+export interface SupportMission {
+  id: string
+  label: string
+  platform: 'GO' | 'FREELANCER'
+  trackingCode?: string
+  /** Le livreur de la livraison (contrepartie d'un litige ouvert par le client). */
+  counterpartId?: string
+}
+
 interface SupportHubProps {
+  /** Les livraisons proposées dans les formulaires d'incident et de litige. */
+  missions?: SupportMission[]
   role: SupportRole
   actorId: string
   tenantId: string
@@ -102,12 +118,12 @@ function statusBadgeClass(status: string) {
   return 'bg-muted text-foreground border-border'
 }
 
+/** Cause réelle du refus (enveloppe du Core, `detail`, `message`…), jamais « Request failed with status code 409 ». */
 function apiErrorMessage(err: unknown, fallback: string) {
-  const e = err as { response?: { data?: { message?: string; error?: string } }; message?: string }
-  return e?.response?.data?.message || e?.response?.data?.error || e?.message || fallback
+  return errorText(err, fallback) || fallback
 }
 
-export function SupportHub({ role, actorId, tenantId, prefill, className }: SupportHubProps) {
+export function SupportHub({ role, actorId, tenantId, prefill, className, missions = [] }: SupportHubProps) {
   const tr = useT()
   const { toast } = useToast()
   const canCreateIncident = role === 'LIVREUR'
@@ -132,7 +148,18 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
   const [disputeDetail, setDisputeDetail] = useState<DisputeDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
 
+  const [incidentTypes, setIncidentTypes] = useState<{ value: string; label: string }[]>(() => [...INCIDENT_TYPE_OPTIONS])
   const [incType, setIncType] = useState<string>(INCIDENT_TYPE_OPTIONS[0].value)
+  useEffect(() => {
+    if (!canCreateIncident) return
+    let live = true
+    void declarableIncidentTypes().then((list) => {
+      if (!live) return
+      setIncidentTypes(list)
+      setIncType((cur) => (list.some((o) => o.value === cur) ? cur : list[0].value))
+    })
+    return () => { live = false }
+  }, [canCreateIncident])
   const [incDesc, setIncDesc] = useState('')
   const [incMissionId, setIncMissionId] = useState(prefill?.missionId ?? '')
   const [incPlatform, setIncPlatform] = useState<'GO' | 'FREELANCER'>(prefill?.platform ?? 'FREELANCER')
@@ -142,6 +169,15 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
   const [dispDesc, setDispDesc] = useState('')
   const [dispMissionId, setDispMissionId] = useState(prefill?.missionId ?? '')
   const [dispRespondentId, setDispRespondentId] = useState(prefill?.respondentId ?? '')
+  // La livraison visée : celle de la liste, ou à défaut celle d'où l'on vient (lien préenregistré).
+  const missionFor = (id: string): SupportMission | undefined =>
+    missions.find((m) => m.id === id) ??
+    (prefill?.missionId && prefill.missionId === id
+      ? { id, label: prefill.trackingCode ?? '', platform: prefill.platform ?? 'FREELANCER', trackingCode: prefill.trackingCode, counterpartId: prefill.respondentId }
+      : undefined)
+  const missionChoices: SupportMission[] =
+    prefill?.missionId && !missions.some((m) => m.id === prefill.missionId) ? [missionFor(prefill.missionId)!, ...missions] : missions
+  const missionName = (m: SupportMission) => m.label || m.trackingCode || tr('support.supporthub.livraison_en_cours')
   const [comment, setComment] = useState('')
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
   const [evidenceDesc, setEvidenceDesc] = useState('')
@@ -167,7 +203,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
     setLoadingList(true)
     try {
       const [inc, dispPage, byClaimant] = await Promise.all([
-        listMyIncidents({ tenantId }).catch(() => [] as IncidentResponse[]),
+        // Un client n'a pas la permission `incident:read` (les incidents sont ceux du livreur) : inutile de l'interroger.
+        canCreateIncident ? listMyIncidents({ tenantId }).catch(() => [] as IncidentResponse[]) : Promise.resolve([] as IncidentResponse[]),
         listMyDisputes().catch(() => ({ content: [] as DisputeSummary[] })),
         listDisputesByClaimant(actorId).catch(() => [] as DisputeSummary[]),
       ])
@@ -184,7 +221,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
     } finally {
       setLoadingList(false)
     }
-  }, [tenantId, actorId, toast])
+  }, [tenantId, actorId, toast, canCreateIncident])
 
   useEffect(() => {
     if (view.kind === 'list') void loadLists()
@@ -243,7 +280,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
         tenantId,
         agencyId: null,
         missionId: incMissionId.trim(),
-        platform: incPlatform,
+        platform: missionFor(incMissionId)?.platform ?? incPlatform,
         type: incType,
         description: prefill?.trackingCode
           ? `${incDesc.trim()}\n\n[trackingCode=${prefill.trackingCode}]`
@@ -274,7 +311,9 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
       })
       return
     }
-    if (role === 'CLIENT' && !dispRespondentId.trim()) {
+    const chosen = missionFor(dispMissionId)
+    const respondentOf = dispRespondentId.trim() || chosen?.counterpartId || ''
+    if (role === 'CLIENT' && !respondentOf) {
       toast({
         title: tr('support.supporthub.champs_requis'),
         description: tr('support.supporthub.identifiant_du_livreur_contrepartie_obligatoire'),
@@ -285,7 +324,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
     setSubmitting(true)
     try {
       const isClient = role === 'CLIENT'
-      const respondentId = dispRespondentId.trim() || (!isClient ? tenantId : '')
+      const respondentId = respondentOf || (!isClient ? tenantId : '')
       if (!respondentId) {
         toast({
           title: tr('support.supporthub.champs_requis'),
@@ -315,7 +354,9 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
     } catch (err) {
       toast({
         title: tr('support.supporthub.echec_de_l_ouverture'),
-        description: apiErrorMessage(err, tr('support.supporthub.impossible_d_ouvrir_le_litige')),
+        description: errorStatus(err) === 409
+          ? tr('support.supporthub.litige_deja_ouvert')
+          : apiErrorMessage(err, tr('support.supporthub.impossible_d_ouvrir_le_litige')),
         variant: 'destructive',
       })
     } finally {
@@ -528,7 +569,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                         <p className="text-xs font-mono text-accent-strong mt-0.5">{inc.referenceCode}</p>
                         <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{inc.description}</p>
                       </div>
-                      <Badge className={cn('border shrink-0', statusBadgeClass(inc.status))}>{inc.status}</Badge>
+                      <Badge className={cn('border shrink-0', statusBadgeClass(inc.status))}>{incidentStatusLabel(inc.status)}</Badge>
                     </div>
                   </button>
                 ))}
@@ -572,10 +613,10 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                         <p className="font-semibold text-sm">{disputeCauseLabel(d.cause)}</p>
                         <p className="text-xs font-mono text-accent-strong mt-0.5">{d.reference}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {tr('support.supporthub.mission', { category: d.category })} {d.missionId?.slice(0, 8) ?? '—'}
+                          {tr('support.supporthub.mission', { category: disputeCategoryLabel(d.category) })} {d.missionId?.slice(0, 8) ?? '—'}
                         </p>
                       </div>
-                      <Badge className={cn('border shrink-0', statusBadgeClass(d.status))}>{d.status}</Badge>
+                      <Badge className={cn('border shrink-0', statusBadgeClass(d.status))}>{disputeStatusLabel(d.status)}</Badge>
                     </div>
                   </button>
                 ))}
@@ -593,33 +634,28 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>{tr('support.supporthub.id_livraison_core_missionid')}</Label>
-              <Input
-                className="mt-1.5 font-mono text-sm"
-                value={incMissionId}
-                onChange={(e) => setIncMissionId(e.target.value)}
-                placeholder={tr('support.supporthub.deliveryid_uuid_pas_announcementid')}
-              />
-              {prefill?.trackingCode && (
-                <div className="mt-1"><CopyCode value={prefill.trackingCode} what={tr('ui.copy.what_tracking')} label={tr('support.supporthub.tracking_2')} size="sm" /></div>
+              <Label>{tr('support.supporthub.livraison_concernee')}</Label>
+              {missionChoices.length === 0 ? (
+                <p className="mt-1.5 text-sm text-muted-foreground">{tr('support.supporthub.aucune_livraison_a_signaler')}</p>
+              ) : (
+                <Select value={incMissionId} onValueChange={setIncMissionId}>
+                  <SelectTrigger className="mt-1.5" aria-label={tr('support.supporthub.livraison_concernee')}>
+                    <SelectValue placeholder={tr('support.supporthub.choisir_une_livraison')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {missionChoices.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>{missionName(m)}{m.trackingCode && m.label && m.label !== m.trackingCode ? ` · ${m.trackingCode}` : ''}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
-            </div>
-            <div>
-              <Label>{tr('app.plateforme')}</Label>
-              <Select value={incPlatform} onValueChange={(v) => setIncPlatform(v as 'GO' | 'FREELANCER')}>
-                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="FREELANCER">{tr('expedition.user.quoterequeststep.freelancer')}</SelectItem>
-                  <SelectItem value="GO">{tr('app.go')}</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
             <div>
               <Label>{tr('support.supporthub.type')}</Label>
               <Select value={incType} onValueChange={setIncType}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {INCIDENT_TYPE_OPTIONS.map((o) => (
+                  {incidentTypes.map((o) => (
                     <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -653,17 +689,24 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>{tr('support.supporthub.id_livraison_core_missionid_optionnel')}</Label>
-              <Input className="mt-1.5 font-mono text-sm" value={dispMissionId} onChange={(e) => setDispMissionId(e.target.value)} placeholder={tr('support.supporthub.deliveryid_uuid')} />
-            </div>
-            <div>
-              <Label>{role === 'CLIENT' ? tr('support.supporthub.id_livreur_respondent') : tr('support.supporthub.id_plateforme_contrepartie')}</Label>
-              <Input
-                className="mt-1.5 font-mono text-sm"
-                value={dispRespondentId}
-                onChange={(e) => setDispRespondentId(e.target.value)}
-                placeholder={role === 'CLIENT' ? 'assignedDeliveryPersonId' : tr('support.supporthub.uuid_contrepartie')}
-              />
+              <Label>{tr('support.supporthub.livraison_concernee')}</Label>
+              {missionChoices.length === 0 ? (
+                <p className="mt-1.5 text-sm text-muted-foreground">{tr(role === 'CLIENT' ? 'support.supporthub.aucune_livraison_a_contester' : 'support.supporthub.litige_sans_livraison')}</p>
+              ) : (
+                <Select value={dispMissionId} onValueChange={(v) => { setDispMissionId(v); setDispRespondentId('') }}>
+                  <SelectTrigger className="mt-1.5" aria-label={tr('support.supporthub.livraison_concernee')}>
+                    <SelectValue placeholder={tr('support.supporthub.choisir_une_livraison')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {missionChoices.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>{missionName(m)}{m.trackingCode && m.label && m.label !== m.trackingCode ? ` · ${m.trackingCode}` : ''}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {role === 'CLIENT' && dispMissionId && !(dispRespondentId || missionFor(dispMissionId)?.counterpartId) && (
+                <p className="mt-1.5 text-xs text-muted-foreground">{tr('support.supporthub.pas_encore_de_livreur')}</p>
+              )}
             </div>
             <div>
               <Label>{tr('support.supporthub.motif')}</Label>
@@ -704,15 +747,15 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                     <CardTitle className="text-base">{incidentTypeLabel(incidentDetail.type)}</CardTitle>
                     <CardDescription className="font-mono">{incidentDetail.referenceCode}</CardDescription>
                   </div>
-                  <Badge className={cn('border', statusBadgeClass(incidentDetail.status))}>{incidentDetail.status}</Badge>
+                  <Badge className={cn('border', statusBadgeClass(incidentDetail.status))}>{incidentStatusLabel(incidentDetail.status)}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <p>{incidentDetail.description}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <div>{tr('mediator.mediatorworkspace.mission')}<br /><span className="font-mono text-foreground">{incidentDetail.missionId}</span></div>
-                  <div>{tr('support.supporthub.severite')}<br /><span className="text-foreground">{incidentDetail.severity ?? '—'}</span></div>
-                  <div>{tr('support.supporthub.signale_le')}<br /><span className="text-foreground">{incidentDetail.reportedAt ? new Date(incidentDetail.reportedAt).toLocaleString('fr-FR') : '—'}</span></div>
+                  <div>{tr('mediator.mediatorworkspace.mission')}<br /><span className="text-foreground">{(() => { const m = missions.find((x) => x.id === incidentDetail.missionId); return m ? missionName(m) : (prefill?.missionId === incidentDetail.missionId && prefill.trackingCode) || tr('support.supporthub.livraison_en_cours') })()}</span></div>
+                  <div>{tr('support.supporthub.severite')}<br /><span className="text-foreground">{incidentSeverityLabel(incidentDetail.severity)}</span></div>
+                  <div>{tr('support.supporthub.signale_le')}<br /><span className="text-foreground">{formatDateTime(incidentDetail.reportedAt)}</span></div>
                   <div>{tr('support.supporthub.tracking_2')}<br />{incidentDetail.trackingCode ? <CopyCode value={incidentDetail.trackingCode} what={tr('ui.copy.what_tracking')} size="sm" /> : <span className="text-foreground">—</span>}</div>
                 </div>
               </CardContent>
@@ -741,8 +784,8 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                 ) : (
                   timeline.map((t) => (
                     <div key={t.id} className="border-l-2 border-accent/40 pl-3 py-1">
-                      <p className="text-sm font-medium">{t.eventType}</p>
-                      <p className="text-xs text-muted-foreground">{t.occurredAt ? new Date(t.occurredAt).toLocaleString('fr-FR') : ''}</p>
+                      <p className="text-sm font-medium">{incidentEventLabel(t.eventType)}</p>
+                      <p className="text-xs text-muted-foreground">{t.occurredAt ? formatDateTime(t.occurredAt) : ''}</p>
                     </div>
                   ))
                 )}
@@ -755,7 +798,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                 <CardContent className="space-y-2">
                   {chain.map((b) => (
                     <div key={b.id} className="text-xs font-mono bg-muted rounded-lg p-2 break-all">
-                      #{b.blockIndex} · {b.eventType} · {b.verified ? tr('support.supporthub.verifie') : tr('support.supporthub.non_verifie')}
+                      #{b.blockIndex} · {incidentEventLabel(b.eventType)} · {b.verified ? tr('support.supporthub.verifie') : tr('support.supporthub.non_verifie')}
                       <div className="text-muted-foreground mt-1">{b.currentHash}</div>
                     </div>
                   ))}
@@ -778,16 +821,16 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                     <CardTitle className="text-base">{disputeCauseLabel(disputeDetail.cause)}</CardTitle>
                     <CardDescription className="font-mono">{disputeDetail.reference}</CardDescription>
                   </div>
-                  <Badge className={cn('border', statusBadgeClass(disputeDetail.status))}>{disputeDetail.status}</Badge>
+                  <Badge className={cn('border', statusBadgeClass(disputeDetail.status))}>{disputeStatusLabel(disputeDetail.status)}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <p>{disputeDetail.description}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <div>{tr('billing.admindslpanel.priorite_2')}<br /><span className="text-foreground">{disputeDetail.priority}</span></div>
-                  <div>{tr('support.supporthub.categorie')}<br /><span className="text-foreground">{disputeDetail.category}</span></div>
-                  <div>{tr('support.supporthub.depose_le')}<br /><span className="text-foreground">{disputeDetail.filedAt ? new Date(disputeDetail.filedAt).toLocaleString('fr-FR') : '—'}</span></div>
-                  <div>{tr('mediator.mediatorworkspace.echeance')}<br /><span className="text-foreground">{disputeDetail.deadline ? new Date(disputeDetail.deadline).toLocaleString('fr-FR') : '—'}</span></div>
+                  <div>{tr('billing.admindslpanel.priorite_2')}<br /><span className="text-foreground">{disputePriorityLabel(disputeDetail.priority)}</span></div>
+                  <div>{tr('support.supporthub.categorie')}<br /><span className="text-foreground">{disputeCategoryLabel(disputeDetail.category)}</span></div>
+                  <div>{tr('support.supporthub.depose_le')}<br /><span className="text-foreground">{formatDateTime(disputeDetail.filedAt)}</span></div>
+                  <div>{tr('mediator.mediatorworkspace.echeance')}<br /><span className="text-foreground">{formatDateTime(disputeDetail.deadline)}</span></div>
                 </div>
                 {disputeDetail.sla && (
                   <div className="rounded-lg bg-muted p-3 text-xs">
@@ -854,7 +897,7 @@ export function SupportHub({ role, actorId, tenantId, prefill, className }: Supp
                     >
                       <p className="text-xs text-muted-foreground mb-1">
                         {c.authorType === 'MEDIATOR' ? tr('support.supporthub.mediateur') : c.authorId === actorId ? tr('support.supporthub.vous') : tr('support.supporthub.contrepartie')}
-                        {c.postedAt ? ` · ${new Date(c.postedAt).toLocaleString('fr-FR')}` : ''}
+                        {c.postedAt ? ` · ${formatDateTime(c.postedAt)}` : ''}
                       </p>
                       <p className="whitespace-pre-wrap">{c.content}</p>
                     </div>

@@ -32,6 +32,7 @@ import { RevenuePanel } from '@/components/billing/RevenuePanel'
 import apiClient from '@/lib/axios'
 import { FreelancerStatusBanner } from '@/components/freelancer/FreelancerStatusBanner'
 import { SupportHub } from '@/components/support/SupportHub'
+import { missionsForCourier } from '@/lib/supportMissions'
 import { PageHeader } from '@/components/ui/layout'
 import { isQuoteAnnouncement } from '@/components/console/parts'
 import { MyOffers } from '@/components/freelancer/MyOffers'
@@ -167,7 +168,7 @@ export function FreelancerDashboard() {
     const url = new URL(window.location.href)
     url.searchParams.set('tab', 'support')
     url.searchParams.set('action', action)
-    url.searchParams.set('missionId', a.id || '')
+    url.searchParams.set('missionId', a.deliveryId || a.id || '')
     if (action === 'dispute') url.searchParams.set('respondentId', user?.tenantId || '')
     else url.searchParams.set('platform', a.platform || 'FREELANCER')
     router.replace(url.pathname + '?' + url.searchParams.toString())
@@ -342,6 +343,7 @@ export function FreelancerDashboard() {
               actorId={user?.actorId || user?.deliveryPersonId || user?.id || ''}
               tenantId={user?.tenantId || ''}
               prefill={supportPrefill}
+              missions={missionsForCourier(activeDeliveries.filter((a) => offerState(a, [user?.deliveryPersonId, user?.id, user?.actorId]) === 'accepted'))}
             />
           )}
         </div>

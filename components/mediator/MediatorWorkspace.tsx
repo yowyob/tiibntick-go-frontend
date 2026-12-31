@@ -43,6 +43,8 @@ import {
   type IncidentResponse,
 } from '@/services/incidentService'
 import { getEvidenceSignedUrl } from '@/services/mediaEvidenceService'
+import { appLocale } from '@/lib/formatDate'
+import { errorText } from '@/lib/client/errors'
 
 interface Props {
   actorId: string
@@ -50,8 +52,7 @@ interface Props {
 }
 
 function apiErrorMessage(err: unknown, fallback: string) {
-  const e = err as { response?: { data?: { message?: string; error?: string } }; message?: string }
-  return e?.response?.data?.message || e?.response?.data?.error || e?.message || fallback
+  return errorText(err, fallback) || fallback
 }
 
 const PRIORITY_CLASS: Record<string, string> = {
@@ -250,7 +251,7 @@ export function MediatorWorkspace({ actorId, tenantId }: Props) {
                           <div>{t('mediator.mediatorworkspace.plaignant')}<br /><span className="text-foreground font-mono">{selected.claimantId.slice(0, 8)} ({selected.claimantType})</span></div>
                           <div>{t('mediator.mediatorworkspace.defendeur')}<br /><span className="text-foreground font-mono">{selected.respondentId.slice(0, 8)} ({selected.respondentType})</span></div>
                           <div>{t('mediator.mediatorworkspace.mission')}<br /><span className="text-foreground font-mono">{selected.missionId?.slice(0, 8) ?? '—'}</span></div>
-                          <div>{t('mediator.mediatorworkspace.echeance')}<br /><span className="text-foreground">{selected.deadline ? new Date(selected.deadline).toLocaleString('fr-FR') : '—'}</span></div>
+                          <div>{t('mediator.mediatorworkspace.echeance')}<br /><span className="text-foreground">{selected.deadline ? new Date(selected.deadline).toLocaleString(appLocale()) : '—'}</span></div>
                         </div>
                         {selected.resolution && (
                           <div className="rounded-lg border p-3"><p className="font-semibold">{t('mediator.mediatorworkspace.decision')}</p><p className="text-muted-foreground mt-1">{selected.resolution.summary || selected.resolution.type}</p></div>

@@ -19,6 +19,7 @@ import { activeStats, ratingLabel } from '@/lib/auth-mapper'
 import { updateMyIdentity } from '@/services/profileService'
 import { deleteDeliveryPerson } from '@/services/deliveryPersonService'
 import { deleteClient } from '@/services/clientService'
+import { appLocale } from '@/lib/formatDate'
 
 /**
  * Profil de l'utilisateur, identique pour le client et le livreur.
@@ -47,7 +48,7 @@ export function ProfileCard({ role }: { role: 'client' | 'freelancer' }) {
   const stats = activeStats(user)
   const label = role === 'freelancer' ? 'livreur' : 'client'
   const since = stats.memberSince
-    ? new Date(stats.memberSince).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    ? new Date(stats.memberSince).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })
     : null
 
   const save = async () => {
@@ -144,7 +145,7 @@ export function ProfileCard({ role }: { role: 'client' | 'freelancer' }) {
             <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onPhotoChosen} />
           </div>
           <div>
-            <h2 className="text-2xl font-bold mb-1">{`${user.lastName || ''} ${user.firstName || ''}`.trim() || user.email}</h2>
+            <h2 className="text-2xl font-bold mb-1">{`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email}</h2>
             <div className="flex flex-wrap items-center gap-3 text-sm opacity-90">
               <span className="flex items-center gap-1">
                 <Star className="w-4 h-4 fill-yellow-300 text-yellow-300" />

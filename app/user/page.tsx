@@ -16,6 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { EmptyState, PageHeader } from '@/components/ui/layout'
 import { ErrorState, SkeletonCards } from '@/components/ui/states'
 import { SupportHub } from '@/components/support/SupportHub'
+import { hasDelivery, missionsForClient } from '@/lib/supportMissions'
 import { withAuth } from '@/components/hoc/withAuth'
 import { useAuth } from '@/context/AuthContext'
 import {
@@ -239,7 +240,7 @@ export function GoLanding() {
       const url = new URL(window.location.href)
       url.searchParams.set('tab', 'support')
       url.searchParams.set('action', 'dispute')
-      url.searchParams.set('missionId', a?.id || '')
+      url.searchParams.set('missionId', a?.deliveryId || a?.id || '')
       url.searchParams.set('respondentId', a?.assignedDeliveryPersonId || '')
       url.searchParams.set('platform', a?.platform || (a?.pricingMode === 'QUOTE' ? 'FREELANCER' : 'GO'))
       router.replace(url.pathname + '?' + url.searchParams.toString())
@@ -432,6 +433,7 @@ export function GoLanding() {
               actorId={user?.actorId || user?.clientId || user?.id || ''}
               tenantId={user?.tenantId || ''}
               prefill={{ ...supportPrefill, platform: supportPrefill.platform || 'FREELANCER' }}
+              missions={missionsForClient(myAnnouncements)}
             />
           )}
         </div>
@@ -443,7 +445,7 @@ export function GoLanding() {
         onOpenChange={(o) => { setDetailsOpen(o); if (!o) setSelectedAnnouncement(null) }}
         route={route}
         onSave={handleUpdateAnnouncement}
-        footer={<Button onClick={() => openDispute(selectedAnnouncement)}><ShieldAlert />{t('freelancer.ouvrir_un_litige')}</Button>}
+        footer={selectedAnnouncement && hasDelivery(selectedAnnouncement) ? <Button onClick={() => openDispute(selectedAnnouncement)}><ShieldAlert />{t('freelancer.ouvrir_un_litige')}</Button> : undefined}
       />
 
       <AlertDialog open={!!announcementToDelete} onOpenChange={(o) => { if (!o && !deleting) setAnnouncementToDelete(null) }}>

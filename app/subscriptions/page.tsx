@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
+import { appLocale } from '@/lib/formatDate'
 
 interface PlanCard {
   name: string;
@@ -172,7 +173,7 @@ function PlanCardComponent({ plan, signup }: { plan: PlanCard; signup: boolean }
       </div>
       <p className={cn('relative mt-4 text-[14px]', plan.highlight ? 'text-paper/70' : 'text-mute')}>{plan.tagline}</p>
       <p className="relative mt-6 flex items-end gap-1.5">
-        <span className="font-serif text-[52px] leading-none tracking-[-0.02em] tnum">{plan.price === 0 ? tr('abonnements.gratuit') : plan.price.toLocaleString('fr-FR')}</span>
+        <span className="font-serif text-[52px] leading-none tracking-[-0.02em] tnum">{plan.price === 0 ? tr('abonnements.gratuit') : plan.price.toLocaleString(appLocale())}</span>
         {plan.price > 0 && <span className={cn('mb-1.5 text-[13px]', plan.highlight ? 'text-paper/70' : 'text-mute')}>{tr('abonnements.fcfa_mois')}</span>}
       </p>
       <div className="relative mt-5 flex flex-wrap gap-2 text-[12px] font-medium">

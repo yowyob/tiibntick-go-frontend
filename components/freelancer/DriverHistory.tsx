@@ -16,6 +16,7 @@ import { FINISHED_STATUSES, STATUS_LABEL, DriverDelivery, loadDriverDeliveries }
 import { getRatingsForPerson, RatingResponseDTO } from '@/services/deliveryService'
 import { EmptyState } from '@/components/ui/layout'
 import { ErrorState, NoResults, SkeletonCards } from '@/components/ui/states'
+import { appLocale } from '@/lib/formatDate'
 
 const addr = (a?: { street?: string; district?: string; city?: string }) =>
   a ? [a.street, a.district, a.city].filter(Boolean).join(', ') || '—' : '—'
@@ -118,14 +119,14 @@ export function DriverHistory({ freelancerId }: { freelancerId?: string }) {
                       </Badge>
                       {delivery.trackingCode && <span className="inline-flex flex-wrap items-center gap-2"><CopyCode value={delivery.trackingCode} what={translate('ui.copy.what_tracking')} size="sm" /><TrackLink code={delivery.trackingCode} /></span>}
                     </div>
-                    {date && <div className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarIcon className="w-3 h-3" />{new Date(date).toLocaleString('fr-FR')}</div>}
+                    {date && <div className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarIcon className="w-3 h-3" />{new Date(date).toLocaleString(appLocale())}</div>}
                     <div className="space-y-1 text-sm text-foreground/90">
                       <div className="flex items-start gap-2"><div className="w-2 h-2 bg-green-500 rounded-full mt-1.5" /><span><span className="font-medium">{tr('freelancer.driverdeliveries.retrait')}</span> {addr(announcement?.pickupAddress)}</span></div>
                       <div className="flex items-start gap-2"><div className="w-2 h-2 bg-red-500 rounded-full mt-1.5" /><span><span className="font-medium">{tr('freelancer.driverdeliveries.livraison')}</span> {addr(announcement?.deliveryAddress)}</span></div>
                     </div>
                     <div className="flex flex-wrap gap-4 text-sm">
                       <div className="flex items-center gap-1 text-muted-foreground"><MapPin className="w-3 h-3" />{delivery.distanceKm != null ? `${delivery.distanceKm.toFixed(1)} km` : '—'}</div>
-                      <div className="flex items-center gap-1 text-green-600 font-semibold"><CreditCard className="w-3 h-3" />{tr('expedition.paymentstepexpedition.fcfa', { toLocaleString: Math.round(delivery.tarif).toLocaleString('fr-FR') })}</div>
+                      <div className="flex items-center gap-1 text-green-600 font-semibold"><CreditCard className="w-3 h-3" />{tr('expedition.paymentstepexpedition.fcfa', { toLocaleString: Math.round(delivery.tarif).toLocaleString(appLocale()) })}</div>
                     </div>
                     {done && <DriverPaymentAction deliveryId={delivery.id} status={String(delivery.status)} tarif={delivery.tarif} paymentMethod={announcement?.paymentMethod} />}
                   </div>

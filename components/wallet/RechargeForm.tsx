@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useToast } from '@/hooks/use-toast'
 import { coreErrorMessage } from '@/services/deliveryLifecycle'
 import { PAYMENT_OPTIONS, rechargeWallet, validateRecharge, type FieldErrors } from '@/services/walletService'
+import { appLocale } from '@/lib/formatDate'
 
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000]
 
@@ -71,7 +72,7 @@ export function RechargeForm({ onStarted }: { onStarted: () => void }) {
         <Input id="rc-amount" type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!errors.amount} />
         <div className="mt-2 flex flex-wrap gap-2">
           {QUICK_AMOUNTS.map((a) => (
-            <Button key={a} type="button" size="sm" variant="outline" onClick={() => setAmount(String(a))}>{a.toLocaleString('fr-FR')}</Button>
+            <Button key={a} type="button" size="sm" variant="outline" onClick={() => setAmount(String(a))}>{a.toLocaleString(appLocale())}</Button>
           ))}
         </div>
         {errors.amount && <p className="mt-1 text-xs text-red-600">{errors.amount}</p>}

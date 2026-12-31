@@ -14,6 +14,7 @@ import {
   type Challenge, type FieldErrors,
 } from '@/services/walletService'
 import { ConfirmCodeStep } from './ConfirmCodeStep'
+import { appLocale } from '@/lib/formatDate'
 
 /** Retirer vers un compte Mobile Money : numéro + montant → code de confirmation. */
 export function WithdrawForm({ balance, onDone }: { balance: number; onDone: () => void }) {
@@ -54,7 +55,7 @@ export function WithdrawForm({ balance, onDone }: { balance: number; onDone: () 
     setBusy(true)
     try {
       await confirmWithdrawal({ ...data(), challengeToken: challenge.challengeToken, code })
-      toast({ title: tr('wallet.withdrawform.retrait_demande'), description: `${Number(amount).toLocaleString('fr-FR')} FCFA vers ${data().phoneNumber}.` })
+      toast({ title: tr('wallet.withdrawform.retrait_demande'), description: tr('wallet.withdrawform.retrait_demande_detail', { amount: Number(amount).toLocaleString(appLocale()), phone: data().phoneNumber }) })
       setChallenge(null); setAmount('')
       onDone()
     } catch (err) {
@@ -74,7 +75,7 @@ export function WithdrawForm({ balance, onDone }: { balance: number; onDone: () 
       <ConfirmCodeStep
         challenge={challenge}
         busy={busy}
-        summary={tr('wallet.withdrawform.retrait_de_fcfa_vers_le', { toLocaleString: Number(amount).toLocaleString('fr-FR'), phoneNumber: data().phoneNumber })}
+        summary={tr('wallet.withdrawform.retrait_de_fcfa_vers_le', { toLocaleString: Number(amount).toLocaleString(appLocale()), phoneNumber: data().phoneNumber })}
         onConfirm={confirm}
         onCancel={() => setChallenge(null)}
       />
@@ -86,7 +87,7 @@ export function WithdrawForm({ balance, onDone }: { balance: number; onDone: () 
       <div>
         <Label htmlFor="wd-amount">{t('wallet.withdrawform.montant_a_retirer_fcfa')}</Label>
         <Input id="wd-amount" type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!errors.amount} />
-        <p className="mt-1 text-xs text-muted-foreground">{t('wallet.withdrawform.solde_disponible_fcfa', { toLocaleString: Math.floor(balance).toLocaleString('fr-FR') })}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t('wallet.withdrawform.solde_disponible_fcfa', { toLocaleString: Math.floor(balance).toLocaleString(appLocale()) })}</p>
         {errors.amount && <p className="mt-1 text-xs text-red-600">{errors.amount}</p>}
       </div>
       <div>

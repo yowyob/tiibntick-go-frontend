@@ -17,6 +17,7 @@ import { ReceiveCard } from './ReceiveCard'
 import { RechargeForm } from './RechargeForm'
 import { TransferForm } from './TransferForm'
 import { WithdrawForm } from './WithdrawForm'
+import { appLocale } from '@/lib/formatDate'
 
 const fmt = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 /** Une recharge en attente est interrogée auprès de l'opérateur toutes les 6 s, pendant 5 minutes au plus. */
@@ -146,7 +147,7 @@ export function WalletPanel() {
           <CardContent className="space-y-2">
             {orders.map((o) => (
               <div key={o.orderId} className="flex items-center justify-between text-sm">
-                <span>{tr('freelancer.fcfa', { value: fmt(o.amount) })}{o.createdAt ? ` · ${new Date(o.createdAt).toLocaleDateString('fr-FR')}` : ''}</span>
+                <span>{tr('freelancer.fcfa', { value: fmt(o.amount) })}{o.createdAt ? ` · ${new Date(o.createdAt).toLocaleDateString(appLocale())}` : ''}</span>
                 <span className="flex items-center gap-2">
                   <Badge variant={o.status === 'RECHARGED' ? 'default' : 'outline'}>{RECHARGE_STATUS_LABEL[o.status] ?? o.status}</Badge>
                   {!isTerminalOrder(o.status) && o.redirectUrl && (
@@ -173,7 +174,7 @@ export function WalletPanel() {
                   <div key={t.id} className="flex items-center justify-between py-2 text-sm">
                     <div className="flex items-center gap-2">
                       {out ? <ArrowUpRight className="h-4 w-4 text-red-500" /> : <ArrowDownLeft className="h-4 w-4 text-green-600" />}
-                      <div><p className="font-medium">{t.description || t.type}</p>{t.createdAt && <p className="text-[10px] text-muted-foreground">{new Date(t.createdAt).toLocaleString('fr-FR')}</p>}</div>
+                      <div><p className="font-medium">{t.description || t.type}</p>{t.createdAt && <p className="text-[10px] text-muted-foreground">{new Date(t.createdAt).toLocaleString(appLocale())}</p>}</div>
                     </div>
                     <span className={out ? 'font-semibold text-red-600' : 'font-semibold text-green-600'}>{out ? '-' : '+'}{fmt(Math.abs(t.amount))}</span>
                   </div>

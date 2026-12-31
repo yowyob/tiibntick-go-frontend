@@ -118,7 +118,10 @@ export const DAYS = lazyValue(() => ([
 
 export type DayCode = (typeof DAYS)[number]['code']
 
-export interface AvailabilitySlot { day: DayCode; label: string; start: string; end: string; active: boolean }
+/** Le nom du jour se lit au moment de l'affichage (`dayLabel`) : fixé ici, il resterait la clé brute tant que les textes ne sont pas arrivés. */
+export interface AvailabilitySlot { day: DayCode; start: string; end: string; active: boolean }
+
+export const dayLabel = (day: DayCode): string => DAYS.find((d) => d.code === day)?.label ?? day
 
 /**
  * Types de colis que le matching du Core sait refuser ou accepter :
@@ -163,7 +166,7 @@ const DEFAULT_HOURS: Record<DayCode, { start: string; end: string; active: boole
 }
 
 export const DEFAULT_ELIGIBILITY: FreelancerEligibility = {
-  availability: DAYS.map((d) => ({ day: d.code, label: d.label, ...DEFAULT_HOURS[d.code] })),
+  availability: DAYS.map((d) => ({ day: d.code, ...DEFAULT_HOURS[d.code] })),
   acceptedPackages: ['STANDARD', 'DOCUMENT'],
   minWeightKg: null,
   maxWeightKg: null,
@@ -179,8 +182,8 @@ export function eligibilityFromCore(core: CoreEligibility | null | undefined): F
     availability: DAYS.map((d) => {
       const s = byDay.get(d.code)
       return s
-        ? { day: d.code, label: d.label, start: s.start, end: s.end, active: !!s.active }
-        : { day: d.code, label: d.label, ...DEFAULT_HOURS[d.code], active: byDay.size ? false : DEFAULT_HOURS[d.code].active }
+        ? { day: d.code, start: s.start, end: s.end, active: !!s.active }
+        : { day: d.code, ...DEFAULT_HOURS[d.code], active: byDay.size ? false : DEFAULT_HOURS[d.code].active }
     }),
     acceptedPackages: (core.acceptedPackages ?? DEFAULT_ELIGIBILITY.acceptedPackages)
       .map((c) => String(c).toUpperCase())

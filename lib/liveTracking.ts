@@ -1,6 +1,7 @@
 import { PARCEL_ONLY_STATUSES, canonicalStatus, isTrackingFinal } from '@/lib/deliveryStatus'
 import { openAuthedEventStream } from '@/lib/authedEventStream'
 import type { DeliveryStatus, TrackingResponseDTO } from '@/services/deliveryService'
+import { appLocale } from '@/lib/formatDate'
 
 /**
  * Suivi en direct d'un colis par son code de suivi : flux SSE du Core
@@ -31,7 +32,7 @@ const KNOWN_STATUSES = [
 function formatTime(iso: string): string | undefined {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return undefined
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 /** Lit un message du flux ; `null` pour tout ce qui n'est pas exploitable (jamais d'exception). */

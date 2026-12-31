@@ -98,4 +98,14 @@ describe('ChatThreadView : traces de la plateforme', () => {
     const other = render({ messages: [trace('La conversation est close.')], me: 'c1', peerName: 'Jo' })
     expect(other).toContain('La conversation est close.')
   })
+
+  it("chaque message d'un même groupe montre sa propre heure, avec la date complète en info-bulle", () => {
+    const at = ['2026-11-11T10:00:00Z', '2026-11-11T10:03:00Z', '2026-11-11T10:06:00Z']
+    const list = mergeMessages([], at.map((t, i) => m(String(i), driver, `msg${i}`, t)))
+    const html = render({ messages: list, me: 'c1', peerName: 'Jo', now: new Date('2026-11-11T12:00:00Z') })
+    const hhmm = at.map((t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))
+    for (const h of hhmm) expect(html).toContain(h)
+    expect(html).toContain('title="')
+    expect(html).toMatch(/novembre 2026/)
+  })
 })

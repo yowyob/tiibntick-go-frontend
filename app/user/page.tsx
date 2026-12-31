@@ -225,7 +225,7 @@ export function GoLanding() {
       duration: a.duration,
       pickupAddress: a.pickupAddress,
       deliveryAddress: a.deliveryAddress,
-      packet: { ...a.packet, ...(fields.packet.designation ? { designation: fields.packet.designation } : {}), ...(fields.packet.description ? { description: fields.packet.description } : {}) },
+      packet: a.packet,
     } as any)
     setMyAnnouncements((prev) => prev.map((ann) => (ann.id === updated.id ? updated : ann)))
     setSelectedAnnouncement(updated)
@@ -451,13 +451,13 @@ export function GoLanding() {
       <AlertDialog open={!!announcementToDelete} onOpenChange={(o) => { if (!o && !deleting) setAnnouncementToDelete(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('user.etes_vous_absolument_sur')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('user.cette_action_est_irreversible_elle')}</AlertDialogDescription>
+            <AlertDialogTitle>{t('user.retirer_annonce_titre')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('user.retirer_annonce_texte')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>{t('admin.annuler')}</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); void executeDelete() }} disabled={deleting} className="bg-bad text-white hover:bg-bad/90">
-              {t('user.supprimer_definitivement')}
+              {t('user.retirer_annonce_confirmer')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

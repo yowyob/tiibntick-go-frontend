@@ -193,8 +193,6 @@
     "user.x_x_cm": "{{length}}x{{width}}x{{thickness}} cm",
     "user.options_securite": "Options & Sécurité",
     "user.assure_fcfa": "Assuré ({{value}} FCFA)",
-    "user.etes_vous_absolument_sur": "Êtes-vous absolument sûr ?",
-    "user.cette_action_est_irreversible_elle": "Cette action est irréversible. Elle supprimera définitivement votre annonce ainsi que toutes les photos et données associées de nos serveurs.",
     "user.supprimer_definitivement": "Supprimer définitivement",
     "user.reponses_aux_missions": "Réponses aux missions",
     "user.go_choisissez_parmi_les_livreurs": "Go : choisissez parmi les livreurs partants · Freelancer : comparez les offres de prix",
@@ -2556,6 +2554,10 @@
     "wallet.transferform.envoi_resume": "Envoi de {{amount}} FCFA au code {{code}}.",
     "support.supporthub.litige_deja_ouvert": "Un litige est déjà ouvert pour ce colis. Il ne peut y en avoir qu’un à la fois : suivez-le dans l’onglet Litiges.",
     "profile.rating.new": "Nouveau",
-    "freelancer.policiespanel.a_separateur": "à"
+    "freelancer.policiespanel.a_separateur": "à",
+    "user.retirer": "Retirer",
+    "user.retirer_annonce_titre": "Retirer cette annonce ?",
+    "user.retirer_annonce_texte": "L'annonce ne sera plus proposée aux livreurs et ne pourra pas être republiée : pour la rouvrir, envoyez à nouveau le colis. Possible tant qu'aucun livreur n'est choisi.",
+    "user.retirer_annonce_confirmer": "Retirer l'annonce"
   }
 }

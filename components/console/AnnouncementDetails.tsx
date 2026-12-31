@@ -21,7 +21,8 @@ const MapView = dynamic(() => import('@/components/MapView'), {
   loading: () => <div className="skeleton h-full w-full" aria-hidden />,
 })
 
-export type EditableFields = { amount?: number; packet: { designation?: string; description?: string } }
+/** Seul le tarif se modifie : le Core ignore la désignation et la description à la mise à jour (elles ne seraient pas enregistrées). */
+export type EditableFields = { amount?: number }
 
 /**
  * Détails d'une annonce, côté client comme côté livreur. Le client peut la modifier : les saisies restent en place si
@@ -40,16 +41,12 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [designation, setDesignation] = useState('')
-  const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
 
   useEffect(() => {
     if (!open) { setEditing(false); setError(null) }
   }, [open])
   useEffect(() => {
-    setDesignation(a?.packet?.designation ?? '')
-    setDescription(a?.packet?.description ?? '')
     setAmount(a?.amount != null ? String(a.amount) : '')
     setError(null)
   }, [a?.id, editing])
@@ -69,7 +66,7 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
     setSaving(true)
     setError(null)
     try {
-      await onSave({ amount: amount === '' ? undefined : amountNumber, packet: { designation: designation.trim() || undefined, description: description.trim() || undefined } })
+      await onSave({ amount: amount === '' ? undefined : amountNumber })
       setEditing(false)
     } catch (err) {
       setError(err)
@@ -87,7 +84,7 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <DialogTitle className="font-serif text-[26px] font-normal leading-tight">{a.title || t('user.details_de_l_annonce')}</DialogTitle>
-              <DialogDescription className="mt-1 break-all font-mono text-[11px]">{a.id}</DialogDescription>
+              <DialogDescription className="mt-1 break-all font-mono text-[11px]">{a.trackingCode || a.id.slice(0, 8)}</DialogDescription>
             </div>
             <div className="flex items-center gap-2">
               <ModeTag quote={quote} />
@@ -136,21 +133,14 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
             <section>
               <h4 className="mb-3 text-[11.5px] font-medium uppercase tracking-[0.12em] text-faint">{t('freelancer.details_du_colis')}</h4>
               {p.photoPacket && <img src={p.photoPacket} alt={t('expedition.formulairecolisexpedition.colis')} className="mb-4 aspect-video w-full rounded-xl border border-line object-cover" />}
-              {editing ? (
-                <div className="space-y-3">
-                  <Field label={t('freelancer.designation')}><Input value={designation} onChange={(e) => setDesignation(e.target.value)} /></Field>
-                  <Field label={t('freelancer.description')}><Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
-                </div>
-              ) : (
                 <DescriptionList
                   items={[
-                    { label: t('freelancer.designation'), value: p.designation },
+                    ...(p.designation ? [{ label: t('freelancer.designation'), value: p.designation }] : []),
                     { label: t('freelancer.description'), value: p.description || t('user.aucune_description_fournie') },
                     { label: t('freelancer.poids'), value: p.weight != null ? t('expedition.paymentstepexpedition.kg', { weight: p.weight }) : null },
                     { label: t('user.dimensions_lxlxh'), value: dimensions },
                   ]}
                 />
-              )}
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {p.fragile && <Tag tone="bad">{t('expedition.formulairecolisexpedition.fragile')}</Tag>}
                 {p.isPerishable && <Tag tone="warn">{t('expedition.formulairecolisexpedition.perissable')}</Tag>}

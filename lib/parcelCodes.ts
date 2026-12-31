@@ -1,6 +1,7 @@
 import { translate } from '@/lib/i18n/global'
 import { decodeJwtClaims } from '@/lib/auth-mapper'
 import type { ChatMessage } from '@/lib/chat'
+import { coreInstantToIso } from '@/lib/coreDates'
 
 /**
  * Codes de remise d'un colis (6 chiffres) et messagerie du colis.
@@ -219,8 +220,8 @@ export function normalizeParcelMessage(raw: any, deliveryId: string): ChatMessag
     announcementId: deliveryId,
     senderId: String(raw?.senderId ?? raw?.sender?.id ?? ''),
     content: kind === 'CODE' ? '[code]' : String(raw?.content ?? ''),
-    createdAt: String(raw?.createdAt ?? new Date().toISOString()),
-    readAt: raw?.readAt ?? null,
+    createdAt: coreInstantToIso(raw?.createdAt) ?? new Date().toISOString(),
+    readAt: coreInstantToIso(raw?.readAt) ?? null,
     sender: {
       id: String(raw?.sender?.id ?? raw?.senderId ?? ''),
       firstName: raw?.sender?.firstName ?? '',
@@ -229,7 +230,7 @@ export function normalizeParcelMessage(raw: any, deliveryId: string): ChatMessag
     },
     kind,
     replyToId: raw?.replyToId ?? null,
-    editedAt: raw?.editedAt ?? null,
+    editedAt: coreInstantToIso(raw?.editedAt) ?? null,
     pinned: !!raw?.pinned,
     removed: !!raw?.removed,
     attachments: Array.isArray(raw?.attachments) ? raw.attachments : [],

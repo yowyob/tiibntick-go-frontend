@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, ShieldCheck } from 'lucide-react'
 import { useT } from '@/context/I18nContext'
 import { Button } from '@/components/ui/button'
@@ -42,7 +42,12 @@ export function SelectionPaymentDialog({ open, onOpenChange, announcementId, res
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Une intention de paiement ne se crée qu'une fois à la fois (le double déclenchement du mode développement en créait deux).
+  const starting = useRef(false)
+
   const begin = useCallback(async () => {
+    if (starting.current) return
+    starting.current = true
     setLoading(true)
     setError(null)
     setChallenge(null)
@@ -53,6 +58,7 @@ export function SelectionPaymentDialog({ open, onOpenChange, announcementId, res
     } catch (e) {
       setError(`${t('payment.selection.start_error')} — ${coreErrorMessage(e)}`)
     } finally {
+      starting.current = false
       setLoading(false)
     }
   }, [announcementId, responseId, t])

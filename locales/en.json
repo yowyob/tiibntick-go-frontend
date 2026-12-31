@@ -193,8 +193,6 @@
     "user.x_x_cm": "{{length}}x{{width}}x{{thickness}} cm",
     "user.options_securite": "Options & security",
     "user.assure_fcfa": "Insured ({{value}} FCFA)",
-    "user.etes_vous_absolument_sur": "Are you absolutely sure?",
-    "user.cette_action_est_irreversible_elle": "This action is irreversible. It will permanently delete your announcement and all associated photos and data from our servers.",
     "user.supprimer_definitivement": "Delete permanently",
     "user.reponses_aux_missions": "Replies to missions",
     "user.go_choisissez_parmi_les_livreurs": "Go: choose among available delivery people · Freelancer: compare price offers",
@@ -2556,6 +2554,10 @@
     "wallet.transferform.envoi_resume": "Sending {{amount}} FCFA to code {{code}}.",
     "support.supporthub.litige_deja_ouvert": "A dispute is already open for this parcel. Only one can be open at a time: follow it in the Disputes tab.",
     "profile.rating.new": "New",
-    "freelancer.policiespanel.a_separateur": "to"
+    "freelancer.policiespanel.a_separateur": "to",
+    "user.retirer": "Withdraw",
+    "user.retirer_annonce_titre": "Withdraw this announcement?",
+    "user.retirer_annonce_texte": "The announcement will no longer be offered to couriers and cannot be republished: to reopen it, send the parcel again. Possible while no courier has been chosen.",
+    "user.retirer_annonce_confirmer": "Withdraw the announcement"
   }
 }

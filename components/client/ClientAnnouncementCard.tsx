@@ -40,7 +40,7 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-serif text-[22px] leading-tight text-ink">{a.title || t('freelancer.annonce_freelancer')}</h3>
-          <p className="mt-1 truncate font-mono text-[11px] text-faint">{a.id}</p>
+          <p className="mt-1 truncate font-mono text-[11px] text-faint">{a.trackingCode || a.id.slice(0, 8)}</p>
         </div>
         <AnnouncementState status={a.status} />
       </header>
@@ -59,8 +59,8 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
         <Button size="sm" variant="outline" className="flex-1" onClick={onDetails}>{t('user.voir_details')}</Button>
         {!quote && (assigned || published) && <NeedDestinationButton announcementId={a.id} userId={userId} courierElected={assigned} onChanged={() => setCodesVersion((v) => v + 1)} />}
-        {!published && !assigned && <Button size="sm" className="flex-1" onClick={onPublish}>{t('user.publier')}</Button>}
-        {!assigned && <Button size="sm" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={onDelete}>{t('user.supprimer')}</Button>}
+        {a.status === 'DRAFT' && <Button size="sm" className="flex-1" onClick={onPublish}>{t('user.publier')}</Button>}
+        {(published || a.status === 'DRAFT') && <Button size="sm" variant="ghost" className="text-bad hover:bg-bad/10 hover:text-bad" onClick={onDelete}>{t('user.retirer')}</Button>}
       </div>
     </motion.article>
   )

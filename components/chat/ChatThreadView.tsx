@@ -19,6 +19,7 @@ import {
   snippet,
   systemText,
   timeLabel,
+  fullDateTimeLabel,
   type ChatAttachment,
   type ChatErrorKey,
   type MessageRun,
@@ -176,13 +177,12 @@ function Bubble({ m, mine, first, last, locale, all, actions, renderCode, onRetr
               ))}
             </ul>
           )}
-          {last && (
-            <span className={cn('ml-2 inline-flex items-center gap-1 align-bottom text-[10px] tnum', mine ? 'text-paper/70' : 'text-faint')}>
-              {m.editedAt && !m.removed && <span className="italic">{t('chat.edited')}</span>}
-              {timeLabel(m.createdAt, locale)}
-              {mine && <ReceiptIcon m={m} />}
-            </span>
-          )}
+          {/* L'heure de chaque message, pas seulement du dernier du groupe : un groupe peut durer plusieurs minutes. */}
+          <span title={fullDateTimeLabel(m.createdAt, locale)} className={cn('ml-2 inline-flex items-center gap-1 align-bottom text-[10px] tnum', mine ? 'text-paper/70' : 'text-faint')}>
+            {m.editedAt && !m.removed && <span className="italic">{t('chat.edited')}</span>}
+            {timeLabel(m.createdAt, locale)}
+            {mine && last && <ReceiptIcon m={m} />}
+          </span>
         </div>
         {interactive && (
           <button type="button" aria-label={t('chat.message_actions')} aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="rounded-full p-1 text-faint opacity-0 transition-opacity hover:bg-sunken hover:text-ink focus-visible:opacity-100 group-hover/msg:opacity-100 [@media(hover:none)]:opacity-100">

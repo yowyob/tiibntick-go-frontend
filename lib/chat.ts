@@ -1,4 +1,5 @@
 import { translate } from '@/lib/i18n/global'
+import { coreInstantToIso, normalizeCoreDates } from '@/lib/coreDates'
 /**
  * Logique pure de la messagerie de négociation : fusion des messages (envoi optimiste, doublons,
  * ordre), groupement par jour et par auteur, accusés de lecture, réduction des événements en direct.
@@ -91,7 +92,9 @@ export type ChatEvent =
 /** Décode un événement SSE du Core ; renvoie null pour tout ce qui n'est pas exploitable. */
 export function parseChatEvent(data: string): ChatEvent | null {
   try {
-    const raw = JSON.parse(data)
+    // Le flux en direct envoie les instants en secondes (1798740653.73…), comme le reste du Core : sans conversion, un
+    // message reçu en direct se rangeait en janvier 1970. Les listes passent déjà par la conversion d'axios, pas le flux.
+    const raw = normalizeCoreDates(JSON.parse(data))
     if (raw?.type === 'message' && raw.message?.id) return { type: 'message', message: raw.message as ChatMessage }
     if (raw?.type === 'read' && raw.actorId && raw.readAt) return { type: 'read', actorId: raw.actorId, readAt: raw.readAt }
     if (raw?.type === 'typing' && raw.actorId) return { type: 'typing', actorId: raw.actorId }
@@ -105,8 +108,26 @@ export function parseChatEvent(data: string): ChatEvent | null {
   return null
 }
 
-const byTime = (a: ViewMessage, b: ViewMessage) =>
-  Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id)
+/** Instant d'un message en millisecondes ; un instant illisible compte comme « tout à la fin » plutôt que de casser le tri. */
+export function messageTime(createdAt: unknown): number {
+  const t = Date.parse(coreInstantToIso(createdAt) ?? '')
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
+}
+
+/**
+ * Ordre d'envoi : un message en cours d'envoi reste en bas jusqu'à sa confirmation (l'horloge de l'appareil peut
+ * avancer ou retarder sur celle du Core) ; à égalité d'instant on garde l'ordre d'arrivée (le tri est stable),
+ * jamais l'ordre alphabétique des identifiants, qui est aléatoire.
+ */
+const byTime = (a: ViewMessage, b: ViewMessage) => {
+  const sendingA = a.state === 'sending'
+  const sendingB = b.state === 'sending'
+  if (sendingA !== sendingB) return sendingA ? 1 : -1
+  const ta = messageTime(a.createdAt)
+  const tb = messageTime(b.createdAt)
+  if (ta === tb) return 0
+  return ta < tb ? -1 : 1
+}
 
 /** Message optimiste créé au clic sur « Envoyer », avant la réponse du Core. */
 export function optimisticMessage(args: {
@@ -200,7 +221,7 @@ export type ThreadItem =
 
 /** « Aujourd'hui », « Hier » ou la date longue. */
 export function dayLabel(iso: string, now: Date = new Date(), locale = 'fr'): string {
-  const d = new Date(iso)
+  const d = new Date(coreInstantToIso(iso) ?? iso)
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const diff = Math.round((startOf(now) - startOf(d)) / 86_400_000)
   if (diff === 0) return translate('chat.day.today')
@@ -220,8 +241,8 @@ export function buildThread(messages: ViewMessage[], me: string, now: Date = new
   let run: MessageRun | null = null
   let lastAt = 0
   for (const m of messages) {
-    const day = new Date(m.createdAt).toDateString()
-    const at = Date.parse(m.createdAt)
+    const day = new Date(coreInstantToIso(m.createdAt) ?? m.createdAt).toDateString()
+    const at = messageTime(m.createdAt)
     if (day !== lastDay) {
       items.push({ kind: 'day', key: `day-${day}`, label: dayLabel(m.createdAt, now, locale) })
       lastDay = day
@@ -254,7 +275,13 @@ export function displayName(s: Pick<ChatSender, 'firstName' | 'lastName' | 'user
 }
 
 export function timeLabel(iso: string, locale = 'fr'): string {
-  return new Date(iso).toLocaleTimeString(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return new Date(coreInstantToIso(iso) ?? iso).toLocaleTimeString(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Date et heure complètes d'un message (info-bulle), dans la langue active. */
+export function fullDateTimeLabel(iso: string, locale = 'fr'): string {
+  const d = new Date(coreInstantToIso(iso) ?? iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'full', timeStyle: 'short' })
 }
 
 /** Réponses rapides proposées selon le rôle : prix, horaires, confirmation. */
@@ -318,7 +345,7 @@ export function applyMeta(messages: ViewMessage[], meta: Map<string, ChatMeta>):
 
 /** Le message peut-il encore être modifié par `me` ? (le dernier mot reste au Core, qui refuse hors fenêtre) */
 export function canEdit(m: ViewMessage, me: string, now: number = Date.now()): boolean {
-  return m.state === 'sent' && m.senderId === me && !m.removed && !!m.content && now - Date.parse(m.createdAt) <= EDIT_WINDOW_MS
+  return m.state === 'sent' && m.senderId === me && !m.removed && !!m.content && now - messageTime(m.createdAt) <= EDIT_WINDOW_MS
 }
 
 export const canDelete = (m: ViewMessage, me: string) => m.state === 'sent' && m.senderId === me && !m.removed

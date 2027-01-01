@@ -8,6 +8,7 @@ import { HandoverCodesCard } from '@/components/client/HandoverCodesCard'
 import { NeedDestinationButton } from '@/components/destination/NeedDestinationManager'
 import { EASE } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
+import { TrackLink } from '@/components/ui/track-link'
 import { useT } from '@/context/I18nContext'
 import { isOpenAnnouncement } from '@/lib/announcementStatus'
 import type { AnnouncementResponseDTO } from '@/services/announcementService'
@@ -41,6 +42,7 @@ export function ClientAnnouncementCard({ a, userId, index, onDetails, onDelete, 
         <div className="min-w-0">
           <h3 className="truncate font-serif text-[22px] leading-tight text-ink">{a.title || t('freelancer.annonce_freelancer')}</h3>
           <p className="mt-1 truncate font-mono text-[11px] text-faint">{a.trackingCode || a.id.slice(0, 8)}</p>
+          {a.trackingCode && <TrackLink code={a.trackingCode} className="mt-2" />}
         </div>
         <AnnouncementState status={a.status} />
       </header>

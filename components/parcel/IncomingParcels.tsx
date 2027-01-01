@@ -11,6 +11,7 @@ import { CopyCode } from '@/components/ui/copy-code'
 import { EmptyState } from '@/components/ui/layout'
 import { ErrorState, SkeletonCards, StaleNotice } from '@/components/ui/states'
 import { Tag } from '@/components/ui/status'
+import { TrackLink } from '@/components/ui/track-link'
 import { useT } from '@/context/I18nContext'
 import {
   deliveryCodeKey,
@@ -47,7 +48,7 @@ function IncomingCard({ parcel, onOpen, onDetail }: { parcel: IncomingParcel; on
       </div>
 
       {parcel.trackingCode && parcel.title && (
-        <div className="mt-2"><CopyCode value={parcel.trackingCode} what={t('ui.copy.what_tracking')} size="sm" /></div>
+        <div className="mt-2 flex flex-wrap items-center gap-2"><CopyCode value={parcel.trackingCode} what={t('ui.copy.what_tracking')} size="sm" /><TrackLink code={parcel.trackingCode} /></div>
       )}
 
       <div className="mt-3 space-y-1.5">

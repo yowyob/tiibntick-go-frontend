@@ -3,6 +3,7 @@ import { PARCEL_ONLY_STATUSES, canonicalStatus } from '@/lib/deliveryStatus'
 import apiClient from '@/lib/axios'
 import { getAnnouncementById } from '@/services/announcementService'
 import { getDeliveryPerson } from '@/services/deliveryPersonService'
+import { coreInstantToIso } from '@/lib/coreDates'
 
 const DELIVERIES_URL = '/api/v1/deliveries'
 const EVALUATIONS_URL = '/api/v1/evaluations'
@@ -196,6 +197,44 @@ export async function getAnnouncementTracking(announcementId: string): Promise<T
     },
     freelancerLatitude: t.freelancerLatitude,
     freelancerLongitude: t.freelancerLongitude,
+  }
+}
+
+/** Un état pris par la livraison et ce qui était vrai à ce moment (D-418). */
+export interface DeliveryStateStep {
+  id: string
+  from?: string | null
+  status: DeliveryStatus
+  at?: string
+  courierId?: string | null
+  attempts?: number | null
+  relayHubId?: string | null
+  reason?: string | null
+  late?: boolean
+  estimatedAt?: string | null
+  amount?: number | null
+  currency?: string | null
+  proof?: { photoUrl?: string | null; signatureUrl?: string | null; latitude?: number | null; longitude?: number | null; capturedAt?: string | null } | null
+}
+
+/**
+ * La chaîne des états de la livraison d'une annonce : GET /api/v1/deliveries/tracking/announcement/{id}/history.
+ * Vide tant que la livraison n'existe pas (404) ou qu'elle date d'avant le journal des états.
+ */
+export async function getDeliveryHistory(announcementId: string): Promise<DeliveryStateStep[]> {
+  try {
+    const data = (await apiClient.get(`${DELIVERIES_URL}/tracking/announcement/${announcementId}/history`)).data
+    const steps: any[] = Array.isArray(data?.steps) ? data.steps : []
+    return steps.map((s) => ({
+      ...s,
+      status: normalizeStatus(s.status),
+      at: coreInstantToIso(s.at),
+      estimatedAt: coreInstantToIso(s.estimatedAt),
+      proof: s.proof ? { ...s.proof, capturedAt: coreInstantToIso(s.proof.capturedAt) } : null,
+    }))
+  } catch (err: any) {
+    if (err?.response?.status === 404) return []
+    throw err
   }
 }
 

@@ -5,6 +5,8 @@ import { Skeleton } from '@/components/ui/layout';
 import { ErrorState, Loading } from '@/components/ui/states';
 import { CopyCode } from '@/components/ui/copy-code'
 import { translate, lazyValue } from '@/lib/i18n/global'
+import { TrackLink } from '@/components/ui/track-link'
+import { DeliveryStateChain } from '@/components/delivery/DeliveryStateChain'
 import { useT } from '@/context/I18nContext'
 import React, { useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
@@ -19,6 +21,7 @@ import {
   getAnnouncementTracking,
   TrackingResponseDTO,
   DeliveryStatus,
+  normalizeStatus,
 } from '@/services/deliveryService';
 import { useAuth } from '@/context/AuthContext';
 import { applyLiveTrackingEvent, startLiveTracking } from '@/lib/liveTracking';
@@ -238,7 +241,7 @@ export default function SuiviLivraisonPage() {
           <div className="flex-1 min-w-0">
             <h1 className="font-bold text-foreground text-base">{t('livraison.id.suivi.suivi_de_livraison')}</h1>
             {delivery.trackingCode
-              ? <CopyCode value={delivery.trackingCode} what={t('ui.copy.what_tracking')} size="sm" className="mt-0.5" />
+              ? <div className="mt-0.5 flex flex-wrap items-center gap-2"><CopyCode value={delivery.trackingCode} what={t('ui.copy.what_tracking')} size="sm" /><TrackLink code={delivery.trackingCode} /></div>
               : <p className="text-xs text-muted-foreground truncate">{deliveryId}</p>}
           </div>
           <button onClick={handleRefresh} className="w-9 h-9 rounded-xl bg-primary/10 hover:bg-primary/15 flex items-center justify-center transition-colors">
@@ -330,6 +333,19 @@ export default function SuiviLivraisonPage() {
               </div>
             );
           })}
+        </motion.div>
+
+        {/* Chaîne des états (D-418) */}
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }}
+          className="bg-card rounded-2xl border border-border shadow-sm p-5">
+          <h2 className="font-bold text-foreground text-sm mb-4">{t('ui.chain.title')}</h2>
+          <DeliveryStateChain
+            announcementId={deliveryId}
+            refreshKey={delivery.status}
+            labelOf={(status) => STATUS_CONFIG[normalizeStatus(status)]?.label ?? String(status)}
+            courier={{ id: delivery.livreur.id, name: `${delivery.livreur.prenom} ${delivery.livreur.nom}`.trim() }}
+            trackingCode={delivery.trackingCode}
+          />
         </motion.div>
 
         {/* Livreur */}

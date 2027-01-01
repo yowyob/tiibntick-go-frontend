@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DescriptionList, Notice } from '@/components/ui/layout'
 import { Tag } from '@/components/ui/status'
+import { TrackLink } from '@/components/ui/track-link'
 import { useT } from '@/context/I18nContext'
 import { errorText } from '@/lib/client/errors'
 import { useAnnouncementPoints } from '@/lib/resolvePlaces'
@@ -85,6 +86,7 @@ export function AnnouncementDetails({ announcement: a, open, onOpenChange, route
             <div className="min-w-0">
               <DialogTitle className="font-serif text-[26px] font-normal leading-tight">{a.title || t('user.details_de_l_annonce')}</DialogTitle>
               <DialogDescription className="mt-1 break-all font-mono text-[11px]">{a.trackingCode || a.id.slice(0, 8)}</DialogDescription>
+              {a.trackingCode && <TrackLink code={a.trackingCode} className="mt-2" />}
             </div>
             <div className="flex items-center gap-2">
               <ModeTag quote={quote} />
